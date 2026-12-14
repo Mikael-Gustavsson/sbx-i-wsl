@@ -1,0 +1,22 @@
+# Nätverksmål som sandlådan får nå – allt annat blockeras (deny-all).
+#
+# Ett mål per rad. Skriv varför efter #. Kopiera filen till ditt projekt,
+# ändra den där och kör:  ./tillat-natverk.sh <projekt>/natverk-tillatna.txt
+# Filen är hela sanningen: skriptet återställer till deny-all och öppnar
+# sedan exakt det som står här. Att ta bort en rad stänger alltså målet.
+
+# --- Claude CLI ----------------------------------------------------------
+# Verifiera vid första provkörningen att detta räcker för inloggning och körning.
+api.anthropic.com          # modell-API
+claude.ai                  # inloggning (Claude-konto)
+console.anthropic.com      # inloggning (API-konto)
+
+# --- Git-server (projektets) ----------------------------------------------
+# gitea.exempel.se         # klona/hämta inifrån sandlådan, om det behövs
+
+# --- Paketregister (efter byggverktyg) -----------------------------------
+# repo.maven.apache.org    # Maven Central
+# registry.npmjs.org       # npm
+
+# --- Interna bygg- och artefaktresurser ----------------------------------
+# artefakter.exempel.se
