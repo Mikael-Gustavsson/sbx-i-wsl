@@ -1,8 +1,14 @@
 # Kom igång: Docker Sandboxes (sbx) i WSL2
 
 Instruktion för att köra en AI-kodagent i en Docker Sandbox (micro-VM) **inuti
-WSL2**, med koden i WSL:s Linux-filsystem. Se [arkitektur.svg](arkitektur.svg)
-för målbilden innan du börjar.
+WSL2**, med koden i WSL:s Linux-filsystem. Agenten arbetar fritt i
+projektkatalogen, medan resten av datorn är skyddad och nätverket är så öppet
+som projektet väljer.
+
+[![Målbild: editorn i Windows, koden och sbx i WSL2, agenten i en micro-VM med
+delad arbetsyta och styrt nätverk](arkitektur.svg)](arkitektur.svg)
+
+*Klicka på bilden för full storlek.*
 
 ## Varför just det här upplägget
 
