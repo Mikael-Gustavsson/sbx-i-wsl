@@ -34,7 +34,7 @@ Läsning, inventering och frågor mot kodbasen fungerar i alla tre. Det är
 kompilering och andra filintensiva steg som skiljer.
 
 > Siffrorna är erfarenhetsvärden, inte en formell benchmark. Mät gärna själv i ditt projekt
-> (se [steg 10](#10-verifiera-att-det-går-snabbt)).
+> (se [steg 4](#4-verifiera-att-det-går-snabbt)).
 
 ## Förutsättningar
 
@@ -43,120 +43,63 @@ kompilering och andra filintensiva steg som skiljer.
 - Ett **Docker-konto** (krävs för `sbx login`). Kontrollera hur licensen
   hanteras i din organisation.
 - Ett konto för agenten, för Claude CLI ett **Claude-konto** eller en API-nyckel.
-- Nästlad virtualisering i WSL (normalt påslaget på Windows 11, se steg 2).
+- Nästlad virtualisering i WSL (normalt påslaget på Windows 11, se steg 1).
 - Denna setup får användas av projekt med **IK2-klassning eller lägre**, där riskklassningen
   **medger** att en AI-agent kopplas till koden. Saknas klassningen, eller är
   projektet klassat högre än IK2: stanna här.
 
-## 1. Kontrollera WSL och Ubuntu
+## 1. Sätt upp sbx i WSL
 
-I PowerShell:
+I PowerShell – hitta din Ubuntu och öppna den:
 
 ```powershell
-wsl --version
-wsl -l -v          # distributionen ska ha VERSION 2
+wsl -l -v                  # distributionen ska ha VERSION 2; notera namnet, t.ex. Ubuntu-24.04
+wsl -d <distro>            # öppna just den (med Docker Desktop kan docker-desktop vara standard)
 ```
 
-Notera distributionens namn (t.ex. `Ubuntu-24.04`). Har du Docker Desktop kan
-`docker-desktop` vara standarddistribution (markerad med `*`). Öppna i så fall
-Ubuntu uttryckligen med `wsl -d <distro>` i stället för bara `wsl`.
-
-I Ubuntu:
+I Ubuntu – kontrollera, installera och logga ut:
 
 ```bash
-lsb_release -a     # Release ska vara 24.04 eller senare
+lsb_release -rs                                        # ska vara 24.04 eller senare
+test -e /dev/kvm && echo kvm-ok                        # KVM måste finnas, annars se nedan
+sudo usermod -aG kvm "$USER"                           # ditt konto får starta sandlådor (micro-VM)
+curl -fsSL https://get.docker.com -o get-docker.sh     # Dockers installationsskript – läs det innan du kör det
+sudo REPO_ONLY=1 sh get-docker.sh                      # lägger bara till Dockers apt-källa, installerar inget annat
+sudo apt update && sudo apt install -y docker-sbx      # installerar sbx
+exit                                                   # gruppen kvm gäller först i en ny session
 ```
 
-## 2. Kontrollera att KVM finns i WSL
+Öppna Ubuntu igen (`wsl -d <distro>`) – logga in och härda:
 
 ```bash
-ls -l /dev/kvm
-lsmod | grep kvm
-```
-
-`/dev/kvm` ska finnas. (`lsmod` kan vara tom om KVM är inbyggt i WSL-kärnan –
-det är `/dev/kvm` som avgör.)
-
-Saknas `/dev/kvm`: lägg till följande i `%UserProfile%\.wslconfig` på Windows
-och starta om WSL med `wsl --shutdown` (stänger **alla** WSL-distributioner):
-
-```ini
-[wsl2]
-nestedVirtualization=true
-```
-
-## 3. Ge ditt konto åtkomst till KVM
-
-```bash
-sudo usermod -aG kvm "$USER"
-```
-
-Gruppmedlemskapet gäller först i en ny session. `source ~/.bashrc` räcker
-**inte**. Gör något av:
-
-- `newgrp kvm` (gäller bara det skalet), eller
-- stäng Ubuntu och kör `wsl --terminate <distro>` i PowerShell, öppna igen.
-
-Kontrollera: `id -nG | grep -w kvm`
-
-## 4. Lägg till Dockers paketkälla
-
-Ladda ner skriptet och läs det innan du kör det som root:
-
-```bash
-curl -fsSL https://get.docker.com -o get-docker.sh
-less get-docker.sh
-sudo REPO_ONLY=1 sh get-docker.sh     # lägger bara till apt-källan, installerar inget
-```
-
-## 5. Installera sbx
-
-```bash
-sudo apt update
-sudo apt install docker-sbx
-sbx --version
-```
-
-## 6. Logga in
-
-```bash
-sbx login
-```
-
-Interaktivt, med ditt eget Docker-konto. Första gången måste du godkänna
-Dockers abonnemangsvillkor (Docker Subscription Service Agreement). Inloggningen
-frågar inte efter någon Docker-organisation. Hur licensen hanteras avgör din
-organisation.
-
-## 7. Härda sandlådan
-
-```bash
-sbx policy init deny-all                               # blockera alla nätverksmål som inte uttryckligen tillåts
-sbx settings set ssh.agentForwardingEnabled false      # ingen SSH-agent i sandlådan
-sbx settings set browser.enabled false                 # sandlådan kan inte öppna URL:er i din webbläsare
+id -nG | grep -qw kvm && echo grupp-ok                 # syns inte grupp-ok: kör wsl --terminate <distro> i PowerShell och öppna igen
+sbx login                                              # ditt eget Docker-konto; första gången godkänner du Dockers villkor
+sbx policy init deny-all                               # inget nätverk utöver agentens eget; projektet öppnar mer i steg 2
+sbx settings set ssh.agentForwardingEnabled false      # dina SSH-nycklar når inte sandlådan
+sbx settings set browser.enabled false                 # sandlådan kan inte öppna din webbläsare
 sbx settings set env.rememberHostCommands true         # godkänn en profils värdkommandon en gång, inte vid varje start
-sbx settings set telemetry.disabled true
+sbx settings set telemetry.disabled true               # ingen telemetri till Docker
 sbx daemon restart                                     # inställningarna gäller efter omstart
+sbx settings ls                                        # kontrollera inställningarna
 ```
 
-Kontrollera med `sbx settings ls` och `sbx policy ls`.
+Bra att veta:
 
-Det finns färdiga nivåer (låg, medel, hög). Här börjar vi från `deny-all`, så
-att det som öppnas står i projektets skript (steg 8). Hur mycket som öppnas
-bestämmer projektet, från enstaka mål till hela webben.
+- **`/dev/kvm` saknas:** lägg till `nestedVirtualization=true` under `[wsl2]` i
+  `%UserProfile%\.wslconfig` på Windows och kör `wsl --shutdown` (stänger
+  **alla** WSL-distributioner).
+- **Licens:** inloggningen frågar inte efter organisation. Hur licensen
+  hanteras avgör din organisation.
+- **Nätverksnivå:** det finns färdiga nivåer (`sbx policy init --help`). Här
+  börjar vi från `deny-all`, så att det som öppnas står i projektets skript.
+  `policy init` går bara en gång; för att börja om: `sbx policy reset --force`
+  (stoppar körande sandlådor).
+- **Arbetsytan:** den inbyggda `local-policy` låter sandlådan läsa och skriva i
+  projektkatalogen. Den går inte att ändra med CLI:t.
+- Kommandona är provade med sbx 0.56.0. Stäm av mot `sbx --help` och
+  [dokumentationen](https://docs.docker.com/ai/sandboxes/) om din version skiljer sig.
 
-- `sbx policy init` går bara att köra en gång. För att börja om:
-  `sbx policy reset --force`, sedan `init` igen. Reset rensar alla regler,
-  startar om daemonen och **stoppar alla körande sandlådor**.
-- Policyn innehåller också den inbyggda `local-policy`, som låter sandlådan läsa
-  och skriva i arbetsytan. Den går inte att ändra med CLI:t och är det som gör
-  att agenten kan arbeta i koden.
-
-> Kommandona är provade med sbx 0.56.0. Stäm av mot `sbx --help` och
-> [Docker Sandboxes-dokumentationen](https://docs.docker.com/ai/sandboxes/) om
-> något inte känns igen av din version.
-
-## 8. Öppna de nätverksmål agenten behöver
+## 2. Öppna de nätverksmål projektet behöver
 
 Med `deny-all` når sandlådan ingenting utöver det agenten själv behöver (se
 nedan). Vad projektet behöver utöver det skriver ni som vanliga sbx-kommandon
@@ -210,7 +153,7 @@ innebär.
 - **Saknas något?** `sbx policy log` visar vad som tillåtits och blockerats,
   per sandlåda.
 
-## 9. Lägg koden i WSL och starta sandlådan
+## 3. Lägg koden i WSL och starta sandlådan
 
 ```bash
 mkdir -p ~/src && cd ~/src
@@ -223,7 +166,7 @@ Första gången loggar du in i Claude CLI inuti sandlådan. Eftersom sandlådan
 inte får öppna din webbläsare skriver CLI:t ut en inloggningslänk: kopiera den
 till webbläsaren i Windows och klistra tillbaka koden. Inloggningen sparas i
 sandlådan, inte i arbetsytan. Fungerar inte inloggningen: titta i
-`sbx policy log` efter blockerade mål (steg 8).
+`sbx policy log` efter blockerade mål (steg 2).
 
 - Klona **i WSL** (`~/src`), aldrig under `/mnt/c/...`.
 - Öppna projektet i din editor eller IDE enligt [Editor och IDE](#editor-och-ide).
@@ -238,7 +181,7 @@ git -c core.sshCommand=ssh.exe clone <repo-url>
 git -C <projekt> config core.sshCommand ssh.exe   # för fetch och push framöver
 ```
 
-## 10. Verifiera att det går snabbt
+## 4. Verifiera att det går snabbt
 
 Kör samma bygge i WSL direkt och i sandlådan och jämför tiden, t.ex.:
 
@@ -411,12 +354,15 @@ Filen ligger i arbetsytan, som agenten kan skriva i. Den är alltså en
 sbx run claude -- --disallowedTools WebSearch,WebFetch
 ```
 
-**När det måste vara låst** behöver inställningarna ligga utanför arbetsytan.
-Det finns två vägar:
+**När det ska vara svårare att ändra** behöver inställningarna ligga utanför
+arbetsytan. Det finns två vägar:
 
 - Ett [teamkit](#teamkit) som lägger `/etc/claude-code/managed-settings.json`
-  i sandlådan. Sådana inställningar går före alla andra, och agenten kan inte
-  ändra dem.
+  i sandlådan. Sådana inställningar går före alla andra. Agenten har som
+  standard lösenordslös `sudo` och Docker i sandlådan, så kitet tar bort
+  `sudo`. Via Docker kan agenten ändå bli root i sandlådan och ändra filen
+  (provat). Det skyddar alltså mot misstag, inte mot en agent som försöker
+  kringgå det. Resten av datorn är skyddad oavsett.
 - Organisationens Claude-administration, som kan skicka ut inställningar
   centralt till alla konton.
 
@@ -430,7 +376,7 @@ att be om lov.
   arbetsytan.
 - **Skyddar så mycket projektet väljer:** nätverket. `deny-all` med smala
   öppningar begränsar vart agenten kan skicka något. Öppen webb fungerar som
-  vanligt agentiskt arbete (steg 8, [webben](#låta-agenten-läsa-på-webben)).
+  vanligt agentiskt arbete (steg 2, [webben](#låta-agenten-läsa-på-webben)).
 - **Skyddar inte:** arbetsytan. Den delas läs/skriv – raderar agenten en fil är
   den borta även i WSL. Committa ofta.
 - Lägg inte hemligheter (`.env`-filer med nycklar, certifikat, lösenord) i
@@ -439,26 +385,65 @@ att be om lov.
 
 ## Teamkit
 
-Det lönar sig att paketera sandlådan med teamets utvecklingsstack (t.ex. JDK,
-Maven och åtkomst till bygg- och artefaktresurser) som ett gemensamt teamkit.
-Ett kit kan också innehålla nätverksregler, miljövariabler och filer, till
-exempel låsta Claude-inställningar ([Begränsa agenten
-ytterligare](#begränsa-agenten-ytterligare)). Se `sbx kit --help`.
-Fråga i ditt team om det redan finns ett, och vem som ger behörighet.
+Agenten (`claude`) är själv ett kit. Ett teamkit är ett *tillägg* (mixin)
+ovanpå det, en YAML-fil som kan ligga var som helst – i en egen katalog, ett
+git-repo eller ett register – och behöver inte finnas i projektets repo:
+
+```bash
+sbx run claude --kit ~/kits/teamkit      # Claude + teamets tillägg
+```
+
+Tillägget kan innehålla nätverksregler, filer, startkommandon och verktyg
+(t.ex. JDK och Maven). Nätverksreglerna gäller **bara sandlådor skapade med
+kitet**, till skillnad från `sandlada-natverk.sh` som gäller alla. Exempel:
+
+```yaml
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Teamkit
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - "*.python.org"             # Pythons webbplatser (en nivå: docs., peps. …)
+        deny:
+          - peps.python.org            # men inte PEP-arkivet (deny vinner)
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:                         # körs en gång när sandlådan skapas
+        - description: Lås Claude-inställningar
+          user: "0"
+          command: >-
+            mkdir -p /etc/claude-code &&
+            printf '%s\n' '{"permissions":{"deny":["WebSearch"]}}' > /etc/claude-code/managed-settings.json
+        - description: Ta bort agentens lösenordslösa sudo
+          user: "0"
+          command: rm -f /etc/sudoers.d/agent
+```
+
+- Ett kit bestäms när sandlådan skapas. Ändras kitet: skapa en ny sandlåda
+  (`sbx rm` och `sbx run` igen). Claude-inloggningen följer med.
+- `sbx kit` är markerat som experimentellt och kan ändras.
+- Formatet: [Docker Sandboxes – kits](https://docs.docker.com/ai/sandboxes/customize/)
+  och [kit-specifikationen](https://github.com/docker/sandbox-kit-spec).
+
+Fråga i ditt team om det redan finns ett teamkit, och vem som ger behörighet.
 
 ## Felsökning
 
 | Symptom | Trolig orsak | Åtgärd |
 |---|---|---|
-| `/dev/kvm` saknas | nästlad virtualisering av | steg 2 |
-| `Permission denied` på `/dev/kvm` | gruppen inte inläst | steg 3, ny session |
-| `docker-sbx` hittas inte | apt-källan saknas | steg 4, sedan `sudo apt update` |
+| `/dev/kvm` saknas | nästlad virtualisering av | `.wslconfig`, steg 1 |
+| `Permission denied` på `/dev/kvm` | gruppen inte inläst | ny session, steg 1 |
+| `docker-sbx` hittas inte | apt-källan saknas | `get-docker.sh` med `REPO_ONLY=1`, steg 1 |
 | Inställning verkar inte gälla | daemonen inte omstartad | `sbx daemon restart` |
-| Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i `sandlada-natverk.sh` och kör den (steg 8) |
+| Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i `sandlada-natverk.sh` och kör den (steg 2) |
 | Claude-inloggningen hänger | webbläsaren avstängd, eller mål saknas | kopiera länken manuellt; se `sbx policy log` |
 | Sandlådan stannade plötsligt | `sandlada-natverk.sh` eller `policy reset` kördes | starta igen med `sbx run claude` |
 | `sbx settings list` finns inte | kommandot heter `ls` | `sbx settings ls` |
-| FIDO-nyckeln (`*_sk`) fungerar inte för git i WSL | WSL når inte USB-nyckeln | `git config core.sshCommand ssh.exe` (steg 9) |
+| FIDO-nyckeln (`*_sk`) fungerar inte för git i WSL | WSL når inte USB-nyckeln | `git config core.sshCommand ssh.exe` (steg 3) |
 | Bygget är extremt långsamt | koden på `/mnt/c` eller sbx på Windows | flytta till `~/src`, kör sbx i WSL |
 | IDE:n är seg, git visar ändringar i alla filer | projektet öppnat via `\\wsl.localhost\...` | öppna via WSL-läget i IDE:n, kör git i WSL ([Editor och IDE](#editor-och-ide)) |
 | Agenten kan söka men inte läsa sidor | webbplatsen är inte öppnad | [Låta agenten läsa på webben](#låta-agenten-läsa-på-webben) |

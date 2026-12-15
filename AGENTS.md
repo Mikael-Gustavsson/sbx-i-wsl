@@ -62,27 +62,27 @@ terminal, och vänta på resultatet):
 
 ## Ordning
 
-Följ README:s steg 1–10 i ordning. Gå inte vidare förrän stegets kontroll
-passerat. Hoppa över steg som redan är klara (kontrollera, gissa inte).
+Följ README:s steg 1–4 i ordning. Steg 1 är ett flöde i tre block; kör det
+rad för rad och gå inte vidare förrän radens kontroll passerat. Hoppa över steg som redan är klara (kontrollera, gissa inte).
 
 Särskilt:
 
-- **Steg 1:** standarddistributionen kan vara `docker-desktop`. Använd alltid
+- **Steg 1, WSL:** standarddistributionen kan vara `docker-desktop`. Använd alltid
   `wsl -d <distro>`.
-- **Steg 2:** avgör KVM med `test -e /dev/kvm`, inte bara `lsmod | grep kvm`
+- **Steg 1, KVM:** avgör KVM med `test -e /dev/kvm`, inte bara `lsmod | grep kvm`
   (KVM kan vara inbyggt i kärnan och syns då inte i `lsmod`).
-- **Steg 3:** nytt gruppmedlemskap syns först i en ny session. `source` hjälper
+- **Steg 1, gruppen kvm:** nytt gruppmedlemskap syns först i en ny session. `source` hjälper
   inte. Kontrollera med `id -nG` i en *ny* `wsl`-anrop efter omstart.
-- **Steg 4:** ladda ner `get-docker.sh` till fil, visa användaren vad
+- **Steg 1, get-docker.sh:** ladda ner `get-docker.sh` till fil, visa användaren vad
   `REPO_ONLY=1` gör i skriptet, kör först efter godkännande. Kör aldrig
   `curl … | sudo sh` direkt.
-- **Steg 7:** kommandona är provade med sbx 0.56.0. Har användaren en annan
+- **Steg 1, härdning:** kommandona är provade med sbx 0.56.0. Har användaren en annan
   version: kör `sbx --help`, `sbx settings --help` och `sbx policy --help`
   först. Skiljer sig namn eller syntax: säg det, föreslå rätt kommando och
   uppdatera README efter godkännande. `sbx policy init` går bara en gång;
   `sbx policy reset --force` stoppar körande sandlådor, så kör den inte medan
   användaren arbetar i en sandlåda utan att fråga.
-- **Steg 8:** nätverksmålen står i projektets `sandlada-natverk.sh`, kopierat
+- **Steg 2:** nätverksmålen står i projektets `sandlada-natverk.sh`, kopierat
   från mallen i repot. Öppna aldrig mål med `sbx policy allow` vid sidan av
   skriptet. Fråga användaren vilka mål projektet behöver, föreslå raderna i
   skriptet (med kommentar om varför) och kör det först efter godkännande. Hur
@@ -102,11 +102,12 @@ Särskilt:
   inte med nätverkspolicyn. Föreslå regler efter vad användaren ber om och
   committa först efter godkännande. Ändra eller ta aldrig bort befintliga
   deny-regler på eget initiativ. Var tydlig med att filen inte är en
-  säkerhetsgräns; låst kräver teamkit eller organisationens administration.
+  säkerhetsgräns. Inte heller ett teamkit låser helt (agenten kan bli root i
+  sandlådan via Docker); säg det om användaren frågar efter ett lås.
 - **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
   Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
   kör aldrig git eller byggen från Windows mot den.
-- **Steg 9:** agenten i sandlådan är Claude CLI (`sbx run claude`). Användaren
+- **Steg 3:** agenten i sandlådan är Claude CLI (`sbx run claude`). Användaren
   loggar in själv; inloggningslänken kopieras manuellt eftersom webbläsaren är
   avstängd. Be aldrig om användarens Claude-inloggning eller API-nyckel.
   Använder användaren FIDO-ssh-nyckel (`*_sk`): klona med
@@ -150,7 +151,7 @@ Kontrollera sedan med användaren:
 2. att policyn är `deny-all` med bara de godkända öppningarna plus agentens
    kit-policy (visa dess mål med `sbx policy inspect <id>`),
 3. att ett bygge i sandlådan tar ungefär lika lång tid som i WSL direkt
-   (README steg 10). Är det tiotals gånger långsammare är något fel i
+   (README steg 4). Är det tiotals gånger långsammare är något fel i
    placeringen – felsök enligt README:s tabell innan du säger att det är klart.
 
 Upplägget är provkört en gång (sbx 0.56.0, Ubuntu 24.04). Skiljer sig något i
