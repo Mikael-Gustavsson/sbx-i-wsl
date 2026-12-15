@@ -431,6 +431,54 @@ capabilities:
 
 Fråga i ditt team om det redan finns ett teamkit, och vem som ger behörighet.
 
+## Avsluta och ta bort
+
+Borttagning går inte att ångra. Välj nivå efter vad du avslutar.
+
+`sbx rm` tar bort mindre än man kan tro (provat med sbx 0.56.0):
+
+| Försvinner med `sbx rm` | Finns kvar |
+|---|---|
+| Sandlådans container och tillstånd: agentens filer utanför arbetsytan, historik, installerade verktyg | **Arbetsytan** (`~/src/<projekt>`) med koden |
+| Sandlådans egna hemligheter och godkännanden (`sbx policy approval`) | **Agentens inloggning** – den ligger på datorn (`sbx secret ls`) och delas av alla sandlådor |
+| Kitets nätverksregler | **Globala nätverksregler** från `sandlada-natverk.sh` |
+| | **Cachade images** (ca 1,5 GB) – återanvänds av nästa sandlåda |
+| | **Sparade volymer**, om ett kit har sådana |
+
+**En sandlåda är klar** (projektet fortsätter, eller du vill byta kit och börja om):
+
+```bash
+sbx ls                                 # vilka sandlådor finns
+sbx volume ls --sandbox <namn>         # volymer som överlever borttagningen; ta bort dem med sbx volume rm
+sbx rm <namn>                          # tar bort sandlådan; arbetsytan rörs inte
+```
+
+**Projektet är klart** (i den här datorns WSL):
+
+```bash
+git -C ~/src/<projekt> status -sb      # inget ocommittat, inget "ahead" – annars försvinner det
+sbx rm <namn>                          # projektets sandlådor
+rm -rf ~/src/<projekt>                 # koden i WSL; den finns kvar på git-servern
+sbx policy reset --force               # projektets nätverksregler gäller annars alla sandlådor …
+sbx policy init deny-all               # … eller kör nästa projekts sandlada-natverk.sh
+```
+
+**Sluta använda sbx på datorn:**
+
+```bash
+sbx reset                              # tar bort allt: sandlådor, regler, hemligheter, images, och loggar ut
+sudo apt remove docker-sbx             # avinstallerar sbx
+sudo rm /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.asc   # Dockers apt-källa (behåll om du kör Docker Engine i WSL)
+sudo gpasswd -d "$USER" kvm            # tar bort KVM-behörigheten
+rm -rf ~/kits                          # egna kit, om du har sådana
+```
+
+- **Agentens inloggning:** `sbx reset` raderar den på datorn. Vill du bara
+  ta bort den: `sbx secret rm anthropic`. Vill du också återkalla den hos
+  leverantören gör du det i kontoinställningarna (för Claude på claude.ai).
+- **`.wslconfig`:** lade du till `nestedVirtualization` för sbx kan raden tas
+  bort. Det påverkar alla WSL-distributioner.
+
 ## Felsökning
 
 | Symptom | Trolig orsak | Åtgärd |

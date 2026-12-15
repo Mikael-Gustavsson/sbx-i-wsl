@@ -104,6 +104,12 @@ Särskilt:
   deny-regler på eget initiativ. Var tydlig med att filen inte är en
   säkerhetsgräns. Inte heller ett teamkit låser helt (agenten kan bli root i
   sandlådan via Docker); säg det om användaren frågar efter ett lås.
+- **Avsluta och ta bort** (README "Avsluta och ta bort"): kontrollera först
+  med `git status -sb` att inget ocommittat eller opushat finns, och visa
+  resultatet. Kör `sbx rm`, `sbx reset`, `sbx secret rm` och `rm -rf` på
+  arbetsytan först efter uttryckligt godkännande; allt med `sudo` gör
+  användaren själv. Påminn om att globala nätverksregler och agentens
+  inloggning finns kvar efter `sbx rm`.
 - **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
   Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
   kör aldrig git eller byggen från Windows mot den.
