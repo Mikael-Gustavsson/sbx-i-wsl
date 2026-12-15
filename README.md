@@ -126,8 +126,9 @@ sbx daemon restart                                     # inställningarna gälle
 
 Kontrollera med `sbx settings ls` och `sbx policy ls`.
 
-Det finns färdiga nivåer (låg, medel, hög). Rekommendationen är att börja med
-`deny-all` och sedan öppna explicit, mål för mål.
+Det finns färdiga nivåer (låg, medel, hög). Här börjar vi från `deny-all`, så
+att det som öppnas står i projektets skript (steg 8). Hur mycket som öppnas
+bestämmer projektet, från enstaka mål till hela webben.
 
 - `sbx policy init` går bara att köra en gång. För att börja om:
   `sbx policy reset --force`, sedan `init` igen. Reset rensar alla regler,
@@ -143,22 +144,39 @@ Det finns färdiga nivåer (låg, medel, hög). Rekommendationen är att börja 
 ## 8. Öppna de nätverksmål agenten behöver
 
 Med `deny-all` når sandlådan ingenting utöver det agenten själv behöver (se
-nedan). Vilka mål projektet behöver bestämmer varje projekt, och listan ska gå
-att läsa och ändra på ett ställe:
+nedan). Vad projektet behöver utöver det skriver ni som vanliga sbx-kommandon
+i ett skript i projektet:
 
-1. Kopiera [natverk-tillatna.txt](natverk-tillatna.txt) till ditt projekt.
-2. Ändra den: ett mål per rad, med en kommentar om varför. Mallen innehåller
-   utkommenterade exempel (git-server, paketregister, interna resurser).
-   Behöver projektet inget utöver agenten får listan vara tom.
-3. Kör `./tillat-natverk.sh <projekt>/natverk-tillatna.txt`.
+1. Kopiera [sandlada-natverk.sh](sandlada-natverk.sh) till ditt projekt.
+2. Ta bort `#` framför de exempel projektet behöver, ändra dem och skriv
+   varför efter varje rad. Behöver projektet inget utöver agenten räcker de
+   två första kommandona.
+3. Kör `./sandlada-natverk.sh` och committa filen.
 
-Skriptet återställer till `deny-all` och öppnar sedan exakt det som står i
-filen. Filen är alltså hela sanningen: ta bort en rad och kör igen, så är målet
-stängt. Committa filen i projektet, så syns ändringar i historiken.
+Skriptet är bara sbx-kommandon, så det går lika bra att köra ett enstaka
+kommando direkt i terminalen för att prova. Det som ska gälla för projektet
+skrivs in i skriptet.
 
-Ett mål kan vara en domän (`registry.npmjs.org`), en underdomän med jokertecken
-(`*.exempel.se`), ha en port (`exempel.se:8443`) eller vara en IP-adress eller
-ett CIDR-block. Öppna så smalt som möjligt.
+```bash
+sbx policy reset --force           # börja om från noll
+sbx policy init deny-all           # blockera allt som inte öppnas nedan
+
+sbx policy allow network repo.maven.apache.org                 # Maven Central – beroenden vid bygge
+sbx policy allow network docs.python.org --method GET,HEAD     # dokumentation – bara läsa, inte skicka
+sbx policy allow network artefakter.exempel.se:8443            # interna byggartefakter
+```
+
+Skriptet börjar med en återställning. Därför är det hela sanningen om
+projektets nätverk: ta bort en rad och kör igen, så är målet stängt.
+
+Ett mål kan vara en domän (`registry.npmjs.org`), flera med komma
+(`pypi.org,files.pythonhosted.org`), underdomäner (`*.exempel.se`), ha en port
+(`exempel.se:8443`) eller vara en IP-adress eller ett CIDR-block. Med
+`--method` och `--path` kan du begränsa till vissa HTTP-anrop. Se
+`sbx policy allow network --help`. Vill projektet ha öppet mot hela webben:
+`sbx policy allow network "**"`. Se
+[Låta agenten läsa på webben](#låta-agenten-läsa-på-webben) för vad valen
+innebär.
 
 **Bra att veta:**
 
@@ -169,9 +187,9 @@ ett CIDR-block. Öppna så smalt som möjligt.
   behöver alltså inte lista Claudes mål. Se dem med `sbx policy ls` och
   `sbx policy inspect <id>`.
 - **Policyn gäller alla sandlådor på datorn**, inte bara projektets.
-  Eftersom skriptet börjar med en återställning är det den senast körda listan
-  som gäller. Arbetar du i flera projekt: kör skriptet för det projekt du ska
-  arbeta i, eller slå ihop listorna.
+  Eftersom skriptet börjar med en återställning är det det senast körda
+  skriptet som gäller. Arbetar du i flera projekt: kör skriptet för det projekt
+  du ska arbeta i.
 - **Skriptet stoppar körande sandlådor** (återställningen startar om daemonen).
   Spara och avsluta agenten först.
 - **Saknas något?** `sbx policy log` visar vad som tillåtits och blockerats,
@@ -273,35 +291,85 @@ Med `deny-all` kan agenten söka men inte läsa sidorna den hittar.
 `sbx policy log` visar vad som blockerades. Varje blockerad webbplats blir
 också en väntande förfrågan i `sbx policy approval ls`.
 
-Välj väg efter hur ofta webbplatsen behövs:
+Hur öppet projektet vill ha det bestämmer projektet. Vägarna:
 
 | Behov | Gör så här | Gäller |
 |---|---|---|
-| Återkommande källa (t.ex. dokumentationen för ert ramverk) | Lägg webbplatsen i projektets `natverk-tillatna.txt` med en kommentar, kör `tillat-natverk.sh` och committa | alla sandlådor, tills raden tas bort |
+| Vissa källor (t.ex. dokumentationen för ert ramverk) | Lägg till rader i projektets `sandlada-natverk.sh`, kör den och committa (exempel nedan) | alla sandlådor, tills raden tas bort |
 | Enstaka uppslag | `sbx policy approval ls`, sedan `sbx policy approval respond <id> --option allow`, och be agenten försöka igen | bara den sandlådan, tills den tas bort eller policyn återställs |
-| Hela webben | Ingen egen väg. `**` öppnar allt och kräver ett uttryckligt beslut för projektet | – |
+| Hela webben | `sbx policy allow network "**"` i `sandlada-natverk.sh` | alla sandlådor, tills raden tas bort |
 
-Varför inte öppna allt? Arbetsytan innehåller er kod. Med öppen webb kan
-innehåll på en webbplats styra agenten (*prompt injection*) att skicka koden
-vidare, och då finns inget som stoppar det. Öppna så smalt som möjligt, helst
-en domän i taget, och hellre `docs.exempel.se` än `*.exempel.se`.
+Exempel på rader i `sandlada-natverk.sh`:
 
-En förfrågan du godkänner via `approval` syns inte i listfilen. Behövs
-webbplatsen igen, för in den i listan så att teamet ser den. Kör du
-`tillat-natverk.sh` återställs policyn, och då försvinner sådana tillfälliga
-godkännanden.
+```bash
+# En dokumentationswebbplats, bara läsning
+sbx policy allow network docs.python.org --method GET,HEAD
+
+# Bara en del av en stor webbplats
+sbx policy allow network learn.microsoft.com --method GET,HEAD --path '/en-us/windows/wsl/**'
+
+# Flera webbplatser som hör ihop
+sbx policy allow network "docs.python.org,peps.python.org" --method GET,HEAD
+
+# Hela webben – som vanligt agentiskt arbete utanför en sandlåda
+sbx policy allow network "**"
+
+# Hela webben, men inte det interna nätet (deny går före allow)
+sbx policy allow network "**"
+sbx policy deny network "**.intern.exempel.se"
+```
+
+Så beter sig reglerna (provat med sbx 0.56.0):
+
+| Regel | Tillåts | Blockeras |
+|---|---|---|
+| `exempel.se --method GET,HEAD` | GET och HEAD, även med data i adressen (`?d=…`) | POST, andra värdar |
+| `--path '/en-us/windows/wsl/**'` | sidor under sökvägen | andra sökvägar på samma värd |
+| `*.se` | `exempel.se` (en nivå) | `www.exempel.se` |
+| `**.se` | alla nivåer under `.se` | – |
+| `deny "**.exempel.se"` | – | `exempel.se` och alla underdomäner, även när `**` är tillåtet |
+
+En webbplats som skickar vidare till en annan värd (redirect) behöver båda
+värdarna. `docs.spring.io/` skickar till exempel vidare till `spring.io`.
+Felsök med `sbx policy log`.
+
+**Bra att veta när ni väljer:**
+
+- Med `--method GET,HEAD` kan agenten hämta sidor men inte skicka data till
+  webbplatsen med till exempel POST. Data kan ändå följa med i adressen, så
+  begränsningen gör mest nytta tillsammans med en smal värd. Med en bred regel,
+  som `"**.se" --method GET,HEAD`, går det att skicka data i adressen till vilken
+  .se-domän som helst.
+- Breda regler omfattar även interna webbtjänster som datorn når, till exempel
+  under er egen domän. Vill ni öppna webben men inte det interna nätet: lägg
+  till en `sbx policy deny network`-rad för den interna domänen (se exemplet
+  ovan).
+- Med öppen webb kan innehåll på en webbplats påverka agenten (*prompt
+  injection*), och det agenten kan läsa i arbetsytan kan skickas vidare. Det är
+  samma läge som när en agent körs direkt på datorn. Sandlådan skyddar ändå
+  resten av datorn (se [nästa avsnitt](#vad-sandlådan-skyddar--och-inte)).
+
+Ett godkännande via `approval` blir en regel för just den sandlådan och syns
+inte i skriptet. Behövs webbplatsen igen, lägg in den i `sandlada-natverk.sh`
+så att teamet ser den. Kör du skriptet återställs policyn, och då försvinner
+sådana tillfälliga godkännanden. Agentens egna mål (kit-policyn) finns kvar.
 
 ## Vad sandlådan skyddar – och inte
 
-- **Skyddar:** nätverk (bara agentens egna mål och de du öppnat), SSH-nycklar,
-  webbläsare och resten av ditt filsystem.
+Huvudsyftet är att skydda din dator från agenten, så att den kan arbeta utan
+att be om lov.
+
+- **Skyddar alltid:** resten av ditt filsystem, SSH-nycklar, webbläsaren och
+  dina inloggningar. Agenten kör i en egen virtuell maskin och ser bara
+  arbetsytan.
+- **Skyddar så mycket projektet väljer:** nätverket. `deny-all` med smala
+  öppningar begränsar vart agenten kan skicka något. Öppen webb fungerar som
+  vanligt agentiskt arbete (steg 8, [webben](#låta-agenten-läsa-på-webben)).
 - **Skyddar inte:** arbetsytan. Den delas läs/skriv – raderar agenten en fil är
   den borta även i WSL. Committa ofta.
-- Lägg aldrig hemligheter (`.env`-filer med nycklar, certifikat, lösenord) i
-  arbetsytan. Allt där kan agenten läsa och, via öppnade nätverksmål, skicka
+- Lägg inte hemligheter (`.env`-filer med nycklar, certifikat, lösenord) i
+  arbetsytan. Allt där kan agenten läsa och, via öppna nätverksmål, skicka
   vidare.
-- Agenten kör utan att be om lov. Det är hela poängen, och skälet till att
-  lådan ska vara stängd.
 
 ## Teamkit
 
@@ -317,9 +385,9 @@ Fråga i ditt team om det redan finns ett, och vem som ger behörighet.
 | `Permission denied` på `/dev/kvm` | gruppen inte inläst | steg 3, ny session |
 | `docker-sbx` hittas inte | apt-källan saknas | steg 4, sedan `sudo apt update` |
 | Inställning verkar inte gälla | daemonen inte omstartad | `sbx daemon restart` |
-| Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i listan, kör `tillat-natverk.sh` (steg 8) |
+| Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i `sandlada-natverk.sh` och kör den (steg 8) |
 | Claude-inloggningen hänger | webbläsaren avstängd, eller mål saknas | kopiera länken manuellt; se `sbx policy log` |
-| Sandlådan stannade plötsligt | `tillat-natverk.sh` eller `policy reset` kördes | starta igen med `sbx run claude` |
+| Sandlådan stannade plötsligt | `sandlada-natverk.sh` eller `policy reset` kördes | starta igen med `sbx run claude` |
 | `sbx settings list` finns inte | kommandot heter `ls` | `sbx settings ls` |
 | FIDO-nyckeln (`*_sk`) fungerar inte för git i WSL | WSL når inte USB-nyckeln | `git config core.sshCommand ssh.exe` (steg 9) |
 | Bygget är extremt långsamt | koden på `/mnt/c` eller sbx på Windows | flytta till `~/src`, kör sbx i WSL |

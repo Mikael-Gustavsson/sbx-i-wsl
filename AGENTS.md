@@ -22,8 +22,8 @@ Gäller för upplägget, behöver inte utredas igen:
   klassning innan du börjar; saknas den eller är den högre än IK2: stanna.
 - Varje utvecklare loggar in med sitt eget Docker-konto. Hur licensen hanteras
   avgör organisationen; skapa inga särskilda konton.
-- Vilka nätverksmål som öppnas bestämmer varje projekt, via sin egen
-  `natverk-tillatna.txt`.
+- Vilka nätverksmål som öppnas bestämmer varje projekt, via sitt eget
+  `sandlada-natverk.sh` (vanliga sbx-kommandon, mall i repot).
 - Agenten i sandlådan är Claude CLI; varje utvecklare loggar in själv.
 
 Upplägget är inte provkört i alla miljöer. Testa datorns förutsättningar
@@ -65,6 +65,8 @@ passerat. Hoppa över steg som redan är klara (kontrollera, gissa inte).
 
 Särskilt:
 
+- **Steg 1:** standarddistributionen kan vara `docker-desktop`. Använd alltid
+  `wsl -d <distro>`.
 - **Steg 2:** avgör KVM med `test -e /dev/kvm`, inte bara `lsmod | grep kvm`
   (KVM kan vara inbyggt i kärnan och syns då inte i `lsmod`).
 - **Steg 3:** nytt gruppmedlemskap syns först i en ny session. `source` hjälper
@@ -72,27 +74,27 @@ Särskilt:
 - **Steg 4:** ladda ner `get-docker.sh` till fil, visa användaren vad
   `REPO_ONLY=1` gör i skriptet, kör först efter godkännande. Kör aldrig
   `curl … | sudo sh` direkt.
-- **Steg 1:** standarddistributionen kan vara `docker-desktop`. Använd alltid
-  `wsl -d <distro>`.
 - **Steg 7:** kommandona är provade med sbx 0.56.0. Har användaren en annan
   version: kör `sbx --help`, `sbx settings --help` och `sbx policy --help`
   först. Skiljer sig namn eller syntax: säg det, föreslå rätt kommando och
   uppdatera README efter godkännande. `sbx policy init` går bara en gång;
   `sbx policy reset --force` stoppar körande sandlådor, så kör den inte medan
   användaren arbetar i en sandlåda utan att fråga.
-- **Steg 8:** nätverksmålen styrs av projektets `natverk-tillatna.txt` och
-  tillämpas med `tillat-natverk.sh`. Öppna aldrig mål direkt med `sbx policy`
-  vid sidan av listan. Fråga användaren vilka mål projektet behöver, föreslå
-  ändringen i listfilen (med kommentar om varför) och kör skriptet först efter
-  godkännande. Policyn är global (alla sandlådor), och skriptet stoppar
-  körande sandlådor; säg det innan du kör. Claude CLI:s mål öppnas av sbx själv
-  (kit-policy per sandlåda) och ska inte stå i listan. Felsök med
-  `sbx policy log`, gissa inte mål.
+- **Steg 8:** nätverksmålen står i projektets `sandlada-natverk.sh`, kopierat
+  från mallen i repot. Öppna aldrig mål med `sbx policy allow` vid sidan av
+  skriptet. Fråga användaren vilka mål projektet behöver, föreslå raderna i
+  skriptet (med kommentar om varför) och kör det först efter godkännande. Hur
+  öppet det ska vara, upp till hela webben (`**`), bestämmer projektet; beskriv
+  vad valet innebär (README "Låta agenten läsa på webben"), men styr inte. Policyn är global (alla
+  sandlådor), och skriptet stoppar körande sandlådor; säg det innan du kör.
+  Claude CLI:s mål öppnas av sbx själv (kit-policy per sandlåda) och ska inte
+  stå i skriptet. Felsök med `sbx policy log`, gissa inte mål.
 - **Webbåtkomst** (README "Låta agenten läsa på webben"): blockerade
   webbplatser blir väntande förfrågningar i `sbx policy approval ls`. Svara
   aldrig själv på dem med `allow`; det är användarens beslut. Visa loggen
-  (`sbx policy log`) och föreslå en rad i listfilen om webbplatsen behövs
-  återkommande. Föreslå aldrig `**` eller breda wildcards.
+  (`sbx policy log`) och föreslå en rad i `sandlada-natverk.sh` om webbplatsen behövs
+  återkommande. Öppna inte bredare än användaren bett om; vill projektet ha
+  `**` eller breda wildcards är det deras beslut.
 - **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
   Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
   kör aldrig git eller byggen från Windows mot den.
@@ -105,8 +107,9 @@ Särskilt:
 
 ## Regler
 
-- Byt aldrig från `deny-all` till en bredare grundnivå (låg/medel) utan
-  uttryckligt beslut från användaren.
+- Byt aldrig från `deny-all` till en bredare grundnivå (låg/medel) eller
+  öppna bredare än beslutat utan uttryckligt beslut från användaren. Beslutet
+  är projektets; ditt ansvar är att det fattas medvetet.
 - Slå aldrig på SSH-agentvidarebefordran, webbläsare eller telemetri igen.
 - Lägg inga hemligheter i arbetsytan och kopiera inga in i sandlådan
   (`.env` med nycklar, certifikat, tokens, `~/.ssh`, `~/.docker/config.json`).
@@ -151,6 +154,6 @@ nätverksmål som öppnats, och eventuella avvikelser från README.
 
 ## Underhåll
 
-README.md, arkitektur.svg, natverk-tillatna.txt, tillat-natverk.sh och den
-här filen beskriver samma upplägg. Ändras
+README.md, arkitektur.svg, sandlada-natverk.sh och den här filen beskriver
+samma upplägg. Ändras
 ett steg, ett kommando eller målbilden: uppdatera alla berörda filer i samma ändring.
