@@ -95,6 +95,12 @@ Särskilt:
   (`sbx policy log`) och föreslå en rad i `sandlada-natverk.sh` om webbplatsen behövs
   återkommande. Öppna inte bredare än användaren bett om; vill projektet ha
   `**` eller breda wildcards är det deras beslut.
+- **Begränsa agenten** (README "Begränsa agenten ytterligare"): verktyg som
+  webbsökning stängs av med deny-regler i projektets `.claude/settings.json`,
+  inte med nätverkspolicyn. Föreslå regler efter vad användaren ber om och
+  committa först efter godkännande. Ändra eller ta aldrig bort befintliga
+  deny-regler på eget initiativ. Var tydlig med att filen inte är en
+  säkerhetsgräns; låst kräver teamkit eller organisationens administration.
 - **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
   Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
   kör aldrig git eller byggen från Windows mot den.

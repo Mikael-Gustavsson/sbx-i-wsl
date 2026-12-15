@@ -360,6 +360,57 @@ inte i skriptet. Behövs webbplatsen igen, lägg in den i `sandlada-natverk.sh`
 så att teamet ser den. Kör du skriptet återställs policyn, och då försvinner
 sådana tillfälliga godkännanden. Agentens egna mål (kit-policyn) finns kvar.
 
+## Begränsa agenten ytterligare
+
+Nätverkspolicyn styr vart sandlådan når, inte vad agenten gör. Vissa saker går
+inte att stoppa med den. Webbsökning körs till exempel hos Anthropic via samma
+API som agenten själv behöver. Sådant begränsar du i Claude CLI:s
+inställningar.
+
+sbx startar Claude i läget `bypassPermissions`, så agenten frågar aldrig om
+lov. Det som stoppar ett verktyg är *deny*-regler. De gäller även i det läget
+(provat med Claude Code 2.1).
+
+**För teamet: `.claude/settings.json` i projektet.** Committa filen, så gäller
+den för alla som kör Claude i projektet, i sandlådan och utanför:
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "WebSearch",
+      "WebFetch",
+      "Bash(git push:*)",
+      "Read(./**/*.env)"
+    ]
+  }
+}
+```
+
+Exemplet stänger av webbsökning och sidhämtning, förbjuder `git push` och
+läsning av `.env`-filer. Ta med det projektet vill ha. Se
+[Claude Code: inställningar](https://code.claude.com/docs/en/settings) för fler
+regeltyper.
+
+Filen ligger i arbetsytan, som agenten kan skriva i. Den är alltså en
+överenskommelse för teamet, ingen säkerhetsgräns. En ändring syns i
+`git diff`.
+
+**För en enstaka session** kan du ange samma sak som en flagga:
+
+```bash
+sbx run claude -- --disallowedTools WebSearch,WebFetch
+```
+
+**När det måste vara låst** behöver inställningarna ligga utanför arbetsytan.
+Det finns två vägar:
+
+- Ett [teamkit](#teamkit) som lägger `/etc/claude-code/managed-settings.json`
+  i sandlådan. Sådana inställningar går före alla andra, och agenten kan inte
+  ändra dem.
+- Organisationens Claude-administration, som kan skicka ut inställningar
+  centralt till alla konton.
+
 ## Vad sandlådan skyddar – och inte
 
 Huvudsyftet är att skydda din dator från agenten, så att den kan arbeta utan
@@ -381,6 +432,9 @@ att be om lov.
 
 Det lönar sig att paketera sandlådan med teamets utvecklingsstack (t.ex. JDK,
 Maven och åtkomst till bygg- och artefaktresurser) som ett gemensamt teamkit.
+Ett kit kan också innehålla nätverksregler, miljövariabler och filer, till
+exempel låsta Claude-inställningar ([Begränsa agenten
+ytterligare](#begränsa-agenten-ytterligare)). Se `sbx kit --help`.
 Fråga i ditt team om det redan finns ett, och vem som ger behörighet.
 
 ## Felsökning
