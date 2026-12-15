@@ -10,6 +10,15 @@ delad arbetsyta och styrt nätverk](arkitektur.svg)](arkitektur.svg)
 
 *Klicka på bilden för full storlek.*
 
+**Om agenten:** sbx kan köra flera agenter, till exempel `claude`, `codex`,
+`copilot`, `cursor` och `opencode`. Se
+`sbx run --help` för hela listan. Den här instruktionen använder genomgående
+**Claude CLI** (`sbx run claude`) som exempel. Väljer du en annan agent är
+WSL-, sbx- och nätverksdelen densamma. Det som skiljer är inloggningen, vilka
+nätverksmål agentens kit öppnar (`sbx policy ls`) och hur agenten själv
+begränsas (avsnittet [Begränsa agenten
+ytterligare](#begränsa-agenten-ytterligare) gäller Claude).
+
 ## Varför just det här upplägget
 
 Sandlådan är en egen liten virtuell maskin. Arbetsytan (projektmappen) delas in
@@ -33,7 +42,7 @@ kompilering och andra filintensiva steg som skiljer.
 - Ubuntu **24.04 eller senare** i WSL.
 - Ett **Docker-konto** (krävs för `sbx login`). Kontrollera hur licensen
   hanteras i din organisation.
-- Ett **Claude-konto** eller en API-nyckel för Claude CLI (agenten).
+- Ett konto för agenten, för Claude CLI ett **Claude-konto** eller en API-nyckel.
 - Nästlad virtualisering i WSL (normalt påslaget på Windows 11, se steg 2).
 - Denna setup får användas av projekt med **IK2-klassning eller lägre**, där riskklassningen
   **medger** att en AI-agent kopplas till koden. Saknas klassningen, eller är

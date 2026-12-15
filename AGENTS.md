@@ -24,7 +24,9 @@ Gäller för upplägget, behöver inte utredas igen:
   avgör organisationen; skapa inga särskilda konton.
 - Vilka nätverksmål som öppnas bestämmer varje projekt, via sitt eget
   `sandlada-natverk.sh` (vanliga sbx-kommandon, mall i repot).
-- Agenten i sandlådan är Claude CLI; varje utvecklare loggar in själv.
+- Agenten i sandlådan är Claude CLI om användaren inte väljer en annan
+  (`sbx run --help` listar dem). Varje utvecklare loggar in själv. Upprepa
+  inte README:s förbehåll om andra agenter; det står på ett ställe.
 
 Upplägget är inte provkört i alla miljöer. Testa datorns förutsättningar
 (WSL2, nästlad virtualisering, `sudo`) innan du börjar.
