@@ -42,6 +42,10 @@ wsl --version
 wsl -l -v          # distributionen ska ha VERSION 2
 ```
 
+Notera distributionens namn (t.ex. `Ubuntu-24.04`). Har du Docker Desktop kan
+`docker-desktop` vara standarddistribution (markerad med `*`). Öppna i så fall
+Ubuntu uttryckligen med `wsl -d <distro>` i stället för bara `wsl`.
+
 I Ubuntu:
 
 ```bash
@@ -76,7 +80,7 @@ Gruppmedlemskapet gäller först i en ny session. `source ~/.bashrc` räcker
 **inte**. Gör något av:
 
 - `newgrp kvm` (gäller bara det skalet), eller
-- stäng Ubuntu och kör `wsl --terminate Ubuntu-24.04` i PowerShell, öppna igen.
+- stäng Ubuntu och kör `wsl --terminate <distro>` i PowerShell, öppna igen.
 
 Kontrollera: `id -nG | grep -w kvm`
 
@@ -104,10 +108,10 @@ sbx --version
 sbx login
 ```
 
-Interaktivt, med ditt eget Docker-konto.
-
-> Första provkörningen: notera om kontot måste vara medlem i organisationens
-> Docker-organisation för att licensen ska gälla, och skriv in det här.
+Interaktivt, med ditt eget Docker-konto. Första gången måste du godkänna
+Dockers abonnemangsvillkor (Docker Subscription Service Agreement). Inloggningen
+frågar inte efter någon Docker-organisation. Hur licensen hanteras avgör din
+organisation.
 
 ## 7. Härda sandlådan
 
@@ -120,33 +124,58 @@ sbx settings set telemetry.disabled true
 sbx daemon restart                                     # inställningarna gäller efter omstart
 ```
 
+Kontrollera med `sbx settings ls` och `sbx policy ls`.
+
 Det finns färdiga nivåer (låg, medel, hög). Rekommendationen är att börja med
 `deny-all` och sedan öppna explicit, mål för mål.
 
-> Kommandona ovan kommer från teamets uppsättning. Stäm av mot
-> `sbx --help`, `sbx settings --help` och
+- `sbx policy init` går bara att köra en gång. För att börja om:
+  `sbx policy reset --force`, sedan `init` igen. Reset rensar alla regler,
+  startar om daemonen och **stoppar alla körande sandlådor**.
+- Policyn innehåller också den inbyggda `local-policy`, som låter sandlådan läsa
+  och skriva i arbetsytan. Den går inte att ändra med CLI:t och är det som gör
+  att agenten kan arbeta i koden.
+
+> Kommandona är provade med sbx 0.56.0. Stäm av mot `sbx --help` och
 > [Docker Sandboxes-dokumentationen](https://docs.docker.com/ai/sandboxes/) om
 > något inte känns igen av din version.
 
 ## 8. Öppna de nätverksmål agenten behöver
 
-Med `deny-all` når sandlådan ingenting. Vilka mål som öppnas bestämmer varje
-projekt, och listan ska gå att läsa och ändra på ett ställe:
+Med `deny-all` når sandlådan ingenting utöver det agenten själv behöver (se
+nedan). Vilka mål projektet behöver bestämmer varje projekt, och listan ska gå
+att läsa och ändra på ett ställe:
 
 1. Kopiera [natverk-tillatna.txt](natverk-tillatna.txt) till ditt projekt.
 2. Ändra den: ett mål per rad, med en kommentar om varför. Mallen innehåller
-   redan Claude CLI:s mål; resten (git-server, paketregister, interna resurser)
-   är utkommenterade exempel.
+   utkommenterade exempel (git-server, paketregister, interna resurser).
+   Behöver projektet inget utöver agenten får listan vara tom.
 3. Kör `./tillat-natverk.sh <projekt>/natverk-tillatna.txt`.
 
 Skriptet återställer till `deny-all` och öppnar sedan exakt det som står i
 filen. Filen är alltså hela sanningen: ta bort en rad och kör igen, så är målet
 stängt. Committa filen i projektet, så syns ändringar i historiken.
 
-> Första provkörningen: fyll i `TILLAT_KOMMANDO` i `tillat-natverk.sh` efter
-> `sbx policy --help` och committa. Notera också om policyn gäller per sandlåda
-> eller för alla – om den är gemensam blir det unionen av projektens listor som
-> gäller, och då behöver det här avsnittet skrivas om.
+Ett mål kan vara en domän (`registry.npmjs.org`), en underdomän med jokertecken
+(`*.exempel.se`), ha en port (`exempel.se:8443`) eller vara en IP-adress eller
+ett CIDR-block. Öppna så smalt som möjligt.
+
+**Bra att veta:**
+
+- **Agentens egna mål öppnas automatiskt.** `sbx run claude` lägger till en
+  egen policy för just den sandlådan med det Claude CLI behöver: Anthropics
+  API, inloggning, nedladdningar och två paketkällor för agentens image. Den
+  policyn kan inte ändras med CLI:t och skapas om när sandlådan skapas. Du
+  behöver alltså inte lista Claudes mål. Se dem med `sbx policy ls` och
+  `sbx policy inspect <id>`.
+- **Policyn gäller alla sandlådor på datorn**, inte bara projektets.
+  Eftersom skriptet börjar med en återställning är det den senast körda listan
+  som gäller. Arbetar du i flera projekt: kör skriptet för det projekt du ska
+  arbeta i, eller slå ihop listorna.
+- **Skriptet stoppar körande sandlådor** (återställningen startar om daemonen).
+  Spara och avsluta agenten först.
+- **Saknas något?** `sbx policy log` visar vad som tillåtits och blockerats,
+  per sandlåda.
 
 ## 9. Lägg koden i WSL och starta sandlådan
 
@@ -160,13 +189,21 @@ sbx run claude           # arbetsytan blir aktuell katalog; se sbx run --help
 Första gången loggar du in i Claude CLI inuti sandlådan. Eftersom sandlådan
 inte får öppna din webbläsare skriver CLI:t ut en inloggningslänk: kopiera den
 till webbläsaren i Windows och klistra tillbaka koden. Inloggningen sparas i
-sandlådan, inte i arbetsytan. Fungerar inte inloggningen saknas troligen ett
-mål i listan (steg 8).
+sandlådan, inte i arbetsytan. Fungerar inte inloggningen: titta i
+`sbx policy log` efter blockerade mål (steg 8).
 
 - Klona **i WSL** (`~/src`), aldrig under `/mnt/c/...`.
-- Öppna editorn från WSL: `code .` (VS Code med WSL-tillägget). Editorns
-  bakdel körs då i Linux; bara fönstret ligger i Windows.
+- Öppna projektet i din editor eller IDE enligt [Editor och IDE](#editor-och-ide).
 - Git-inloggning och push sker från WSL, utanför sandlådan.
+
+Använder du en FIDO-säkerhetsnyckel för ssh (nyckelfil som slutar på `_sk`)
+når WSL inte nyckeln. Låt git i WSL använda Windows ssh-klient, så gäller även
+din Windows-`~/.ssh/config`:
+
+```bash
+git -c core.sshCommand=ssh.exe clone <repo-url>
+git -C <projekt> config core.sshCommand ssh.exe   # för fetch och push framöver
+```
 
 ## 10. Verifiera att det går snabbt
 
@@ -180,10 +217,84 @@ Skillnaden mellan WSL och sandlådan ska vara liten. Är sandlådan tiotals gån
 långsammare: kontrollera att projektet verkligen ligger i `~/...` och att du
 kör `sbx` i WSL, inte på Windows (`which sbx` ska ge en Linux-sökväg).
 
+## Editor och IDE
+
+Koden ligger i WSL, men editorn kan du köra på två sätt. Ändringar syns direkt
+åt båda hållen mellan WSL och en körande sandlåda, eftersom sandlådan arbetar
+i samma katalog.
+
+**Rekommenderat: IDE:n kör sin bakdel i WSL.** Fönstret ligger i Windows,
+men indexering, sökning, terminal, git och bygge körs i Linux, nära filerna.
+Det går lika fort som sandlådan.
+
+| Editor | Så gör du |
+|---|---|
+| VS Code | Installera tillägget *WSL*. Kör `code .` i projektkatalogen i WSL, eller *WSL: Connect to WSL* → *Open Folder* → `~/src/<projekt>`. |
+| JetBrains (IntelliJ m.fl.) | *Remote Development* → *WSL* på välkomstsidan, välj distributionen och `~/src/<projekt>`. |
+
+Tillägg som behöver köras nära koden (språkstöd, linters) installeras i
+WSL-delen. VS Code frågar själv efter det.
+
+**Alternativ: öppna WSL-katalogen som en nätverksmapp.** Windows når
+WSL-filsystemet via en sökväg som fungerar som en nätverksresurs:
+
+```
+\\wsl.localhost\<distro>\home\<användare>\src\<projekt>
+```
+
+Klistra in sökvägen i Utforskaren, eller ge den en enhetsbokstav:
+
+```powershell
+net use W: \\wsl.localhost\<distro>\home\<användare>\src
+```
+
+Det duger för att bläddra, öppna enstaka filer, jämföra eller använda ett
+Windows-verktyg som saknar WSL-stöd. Det är däremot fel väg för det dagliga
+arbetet:
+
+- Varje filåtkomst går över gränsen Windows → Linux. Det gör IDE-indexering,
+  sökning i hela projektet och byggen märkbart långsamma (samma effekt som i
+  tabellen [ovan](#varför-just-det-här-upplägget), fast åt andra hållet).
+- Kör **inte** git från Windows mot den sökvägen. Windows-git och WSL-git ser
+  filrättigheter, radslut och ägare olika, och då blir det falska ändringar och
+  varningar om *dubious ownership*. Kör git i WSL.
+- Bygg och kör tester i WSL eller i sandlådan, inte via nätverkssökvägen.
+
+## Låta agenten läsa på webben
+
+Med `deny-all` kan agenten söka men inte läsa sidorna den hittar.
+
+- **Webbsökning** (Claude CLI:s *WebSearch*) körs hos Anthropic via
+  modell-API:t och fungerar utan extra öppningar.
+- **Att hämta en sida** (*WebFetch*, `curl`) görs inifrån sandlådan och
+  blockeras om inte webbplatsen är öppnad. Agenten rapporterar då att sidan inte
+  gick att nå.
+
+`sbx policy log` visar vad som blockerades. Varje blockerad webbplats blir
+också en väntande förfrågan i `sbx policy approval ls`.
+
+Välj väg efter hur ofta webbplatsen behövs:
+
+| Behov | Gör så här | Gäller |
+|---|---|---|
+| Återkommande källa (t.ex. dokumentationen för ert ramverk) | Lägg webbplatsen i projektets `natverk-tillatna.txt` med en kommentar, kör `tillat-natverk.sh` och committa | alla sandlådor, tills raden tas bort |
+| Enstaka uppslag | `sbx policy approval ls`, sedan `sbx policy approval respond <id> --option allow`, och be agenten försöka igen | bara den sandlådan, tills den tas bort eller policyn återställs |
+| Hela webben | Ingen egen väg. `**` öppnar allt och kräver ett uttryckligt beslut för projektet | – |
+
+Varför inte öppna allt? Arbetsytan innehåller er kod. Med öppen webb kan
+innehåll på en webbplats styra agenten (*prompt injection*) att skicka koden
+vidare, och då finns inget som stoppar det. Öppna så smalt som möjligt, helst
+en domän i taget, och hellre `docs.exempel.se` än `*.exempel.se`.
+
+En förfrågan du godkänner via `approval` syns inte i listfilen. Behövs
+webbplatsen igen, för in den i listan så att teamet ser den. Kör du
+`tillat-natverk.sh` återställs policyn, och då försvinner sådana tillfälliga
+godkännanden.
+
 ## Vad sandlådan skyddar – och inte
 
-- **Skyddar:** nätverk (bara öppnade mål), SSH-nycklar, webbläsare och resten av
-  ditt filsystem.
+- **Skyddar:** nätverk (bara agentens egna mål och de du öppnat), SSH-nycklar,
+  webbläsare och resten av ditt filsystem.
 - **Skyddar inte:** arbetsytan. Den delas läs/skriv – raderar agenten en fil är
   den borta även i WSL. Committa ofta.
 - Lägg aldrig hemligheter (`.env`-filer med nycklar, certifikat, lösenord) i
@@ -206,9 +317,14 @@ Fråga i ditt team om det redan finns ett, och vem som ger behörighet.
 | `Permission denied` på `/dev/kvm` | gruppen inte inläst | steg 3, ny session |
 | `docker-sbx` hittas inte | apt-källan saknas | steg 4, sedan `sudo apt update` |
 | Inställning verkar inte gälla | daemonen inte omstartad | `sbx daemon restart` |
-| Agenten når inte modellen/git | blockerat av `deny-all` | lägg till målet i listan, kör `tillat-natverk.sh` (steg 8) |
-| Claude-inloggningen hänger | webbläsaren avstängd, eller mål saknas | kopiera länken manuellt; kontrollera listan (steg 8) |
+| Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i listan, kör `tillat-natverk.sh` (steg 8) |
+| Claude-inloggningen hänger | webbläsaren avstängd, eller mål saknas | kopiera länken manuellt; se `sbx policy log` |
+| Sandlådan stannade plötsligt | `tillat-natverk.sh` eller `policy reset` kördes | starta igen med `sbx run claude` |
+| `sbx settings list` finns inte | kommandot heter `ls` | `sbx settings ls` |
+| FIDO-nyckeln (`*_sk`) fungerar inte för git i WSL | WSL når inte USB-nyckeln | `git config core.sshCommand ssh.exe` (steg 9) |
 | Bygget är extremt långsamt | koden på `/mnt/c` eller sbx på Windows | flytta till `~/src`, kör sbx i WSL |
+| IDE:n är seg, git visar ändringar i alla filer | projektet öppnat via `\\wsl.localhost\...` | öppna via WSL-läget i IDE:n, kör git i WSL ([Editor och IDE](#editor-och-ide)) |
+| Agenten kan söka men inte läsa sidor | webbplatsen är inte öppnad | [Låta agenten läsa på webben](#låta-agenten-läsa-på-webben) |
 
 ## Läs mer
 
@@ -217,3 +333,4 @@ Fråga i ditt team om det redan finns ett, och vem som ger behörighet.
 - [WSL: arbeta över Windows- och Linux-filsystem](https://learn.microsoft.com/en-us/windows/wsl/filesystems)
 - [WSL: avancerad konfiguration (.wslconfig)](https://learn.microsoft.com/en-us/windows/wsl/wsl-config)
 - [VS Code: utveckla i WSL](https://code.visualstudio.com/docs/remote/wsl)
+- [JetBrains: utveckla i WSL](https://www.jetbrains.com/help/idea/how-to-use-wsl-development-environment-in-product.html)

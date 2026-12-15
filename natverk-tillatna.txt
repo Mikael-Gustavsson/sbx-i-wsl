@@ -4,15 +4,20 @@
 # ändra den där och kör:  ./tillat-natverk.sh <projekt>/natverk-tillatna.txt
 # Filen är hela sanningen: skriptet återställer till deny-all och öppnar
 # sedan exakt det som står här. Att ta bort en rad stänger alltså målet.
+#
+# Format: domän (exempel.se), underdomäner (*.exempel.se), port (exempel.se:8443),
+# IP-adress eller CIDR-block. Öppna så smalt som möjligt.
+#
+# Obs: policyn gäller alla sandlådor på datorn, och skriptet stoppar körande
+# sandlådor. Se README steg 8.
 
 # --- Claude CLI ----------------------------------------------------------
-# Verifiera vid första provkörningen att detta räcker för inloggning och körning.
-api.anthropic.com          # modell-API
-claude.ai                  # inloggning (Claude-konto)
-console.anthropic.com      # inloggning (API-konto)
+# Behövs inte här. `sbx run claude` öppnar själv agentens mål (API, inloggning,
+# nedladdningar) i en egen policy för sandlådan. Se `sbx policy ls`.
 
 # --- Git-server (projektets) ----------------------------------------------
-# gitea.exempel.se         # klona/hämta inifrån sandlådan, om det behövs
+# Behövs normalt inte: git körs från WSL, utanför sandlådan.
+# git.exempel.se           # bara om agenten ska hämta inifrån sandlådan
 
 # --- Paketregister (efter byggverktyg) -----------------------------------
 # repo.maven.apache.org    # Maven Central
@@ -20,3 +25,6 @@ console.anthropic.com      # inloggning (API-konto)
 
 # --- Interna bygg- och artefaktresurser ----------------------------------
 # artefakter.exempel.se
+
+# --- Webbplatser agenten ska kunna läsa ------------------------------------
+# docs.exempel.se          # ramverkets dokumentation (README "Låta agenten läsa på webben")

@@ -27,8 +27,7 @@ Gäller för upplägget, behöver inte utredas igen:
 - Agenten i sandlådan är Claude CLI; varje utvecklare loggar in själv.
 
 Upplägget är inte provkört i alla miljöer. Testa datorns förutsättningar
-(WSL2, nästlad virtualisering, `sudo`) och besvara de öppna frågor som är
-markerade "Första provkörningen" i README.md.
+(WSL2, nästlad virtualisering, `sudo`) innan du börjar.
 
 Bakgrund: sbx på Windows har i praktiken gett ca 40× resp. 400–700×
 långsammare kompilering (se README); därför körs sbx i WSL.
@@ -73,19 +72,36 @@ Särskilt:
 - **Steg 4:** ladda ner `get-docker.sh` till fil, visa användaren vad
   `REPO_ONLY=1` gör i skriptet, kör först efter godkännande. Kör aldrig
   `curl … | sudo sh` direkt.
-- **Steg 7:** kommandona kommer från teamets uppsättning och är inte
-  verifierade mot dokumentationen. Kör `sbx --help`, `sbx settings --help`
-  och `sbx policy --help` först. Skiljer sig namn eller syntax: säg det,
-  föreslå rätt kommando och uppdatera README efter godkännande.
+- **Steg 1:** standarddistributionen kan vara `docker-desktop`. Använd alltid
+  `wsl -d <distro>`.
+- **Steg 7:** kommandona är provade med sbx 0.56.0. Har användaren en annan
+  version: kör `sbx --help`, `sbx settings --help` och `sbx policy --help`
+  först. Skiljer sig namn eller syntax: säg det, föreslå rätt kommando och
+  uppdatera README efter godkännande. `sbx policy init` går bara en gång;
+  `sbx policy reset --force` stoppar körande sandlådor, så kör den inte medan
+  användaren arbetar i en sandlåda utan att fråga.
 - **Steg 8:** nätverksmålen styrs av projektets `natverk-tillatna.txt` och
   tillämpas med `tillat-natverk.sh`. Öppna aldrig mål direkt med `sbx policy`
   vid sidan av listan. Fråga användaren vilka mål projektet behöver, föreslå
   ändringen i listfilen (med kommentar om varför) och kör skriptet först efter
-  godkännande. Är `TILLAT_KOMMANDO` tomt: ta reda på syntaxen med
-  `sbx policy --help`, fyll i det med användarens godkännande.
+  godkännande. Policyn är global (alla sandlådor), och skriptet stoppar
+  körande sandlådor; säg det innan du kör. Claude CLI:s mål öppnas av sbx själv
+  (kit-policy per sandlåda) och ska inte stå i listan. Felsök med
+  `sbx policy log`, gissa inte mål.
+- **Webbåtkomst** (README "Låta agenten läsa på webben"): blockerade
+  webbplatser blir väntande förfrågningar i `sbx policy approval ls`. Svara
+  aldrig själv på dem med `allow`; det är användarens beslut. Visa loggen
+  (`sbx policy log`) och föreslå en rad i listfilen om webbplatsen behövs
+  återkommande. Föreslå aldrig `**` eller breda wildcards.
+- **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
+  Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
+  kör aldrig git eller byggen från Windows mot den.
 - **Steg 9:** agenten i sandlådan är Claude CLI (`sbx run claude`). Användaren
   loggar in själv; inloggningslänken kopieras manuellt eftersom webbläsaren är
   avstängd. Be aldrig om användarens Claude-inloggning eller API-nyckel.
+  Använder användaren FIDO-ssh-nyckel (`*_sk`): klona med
+  `git -c core.sshCommand=ssh.exe` (användaren kör själv, nyckeln kräver
+  beröring).
 
 ## Regler
 
@@ -111,7 +127,8 @@ test -e /dev/kvm && echo kvm-ok
 id -nG | grep -qw kvm && echo grupp-ok
 which sbx                               # Linux-sökväg, inte /mnt/c/...
 sbx --version
-sbx settings list 2>/dev/null || sbx settings --help   # visa inställningarna för användaren
+sbx settings ls                         # visa inställningarna för användaren
+sbx policy ls                           # default-deny-all, local-policy, ev. kit-policy per sandlåda
 pwd                                     # projektet under /home/..., inte /mnt/...
 ```
 
@@ -119,16 +136,15 @@ Kontrollera sedan med användaren:
 
 1. att `ssh.agentForwardingEnabled` och `browser.enabled` är `false` och
    `telemetry.disabled` är `true`,
-2. att policyn är `deny-all` med bara de godkända öppningarna,
+2. att policyn är `deny-all` med bara de godkända öppningarna plus agentens
+   kit-policy (visa dess mål med `sbx policy inspect <id>`),
 3. att ett bygge i sandlådan tar ungefär lika lång tid som i WSL direkt
    (README steg 10). Är det tiotals gånger långsammare är något fel i
    placeringen – felsök enligt README:s tabell innan du säger att det är klart.
 
-Det här är första provkörningarna. Notera och rapportera särskilt det
-README markerar med "Första provkörningen": rätt syntax för de overifierade
-sbx-kommandona, om Docker-kontot måste vara med i organisationens Docker-organisation, om
-nätverkspolicyn gäller per sandlåda eller globalt, och vilka mål Claude CLI
-faktiskt behöver. Föreslå rättelser i README, listmallen och skriptet.
+Upplägget är provkört en gång (sbx 0.56.0, Ubuntu 24.04). Skiljer sig något i
+användarens miljö (kommandon, mål i kit-policyn, prestanda): notera det och
+föreslå rättelser i README, listmallen och skriptet.
 
 Rapportera till sist: vad som gjordes, vad användaren själv körde, vilka
 nätverksmål som öppnats, och eventuella avvikelser från README.
@@ -137,4 +153,4 @@ nätverksmål som öppnats, och eventuella avvikelser från README.
 
 README.md, arkitektur.svg, natverk-tillatna.txt, tillat-natverk.sh och den
 här filen beskriver samma upplägg. Ändras
-ett steg, ett kommando eller målbilden: uppdatera alla tre i samma ändring.
+ett steg, ett kommando eller målbilden: uppdatera alla berörda filer i samma ändring.

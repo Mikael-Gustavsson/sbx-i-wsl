@@ -98,7 +98,7 @@
   <rect x="1080" y="440" width="280" height="80" rx="10" fill="#fff8e1" stroke="#d4a017" stroke-width="2"/>
   <text x="1220" y="470" font-size="15" font-weight="700" fill="#6b4e00" text-anchor="middle">Nätverkspolicy</text>
   <text x="1220" y="490" font-size="12" fill="#6b4e00" text-anchor="middle">deny-all som grund</text>
-  <text x="1220" y="507" font-size="12" fill="#6b4e00" text-anchor="middle">+ projektets natverk-tillatna.txt</text>
+  <text x="1220" y="507" font-size="12" fill="#6b4e00" text-anchor="middle">+ agentens mål + projektets lista</text>
 
   <line x1="967" y1="490" x2="1078" y2="480" stroke="#3a4250" stroke-width="2" marker-end="url(#pil)"/>
 
@@ -110,7 +110,7 @@
 
   <g font-size="13" fill="#1c2430">
     <rect x="1080" y="555" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
-    <text x="1220" y="580" text-anchor="middle">Claude (API och inloggning)</text>
+    <text x="1220" y="580" text-anchor="middle">Claude (öppnas av sbx själv)</text>
     <rect x="1080" y="603" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
     <text x="1220" y="628" text-anchor="middle">Git-server</text>
     <rect x="1080" y="651" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
