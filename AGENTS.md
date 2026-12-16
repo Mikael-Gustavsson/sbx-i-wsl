@@ -11,6 +11,10 @@ Koden ligger i WSL:s ext4 (`~/src/<projekt>`), sbx är installerat i WSL (inte
 på Windows), sandlådan startas därifrån och dess nätverk är stängt
 (`deny-all`) med explicita öppningar.
 
+Nivån är vald för att skydda mot misstag av en välvillig agent, inte mot en
+som aktivt försöker ta sig ut. Mer skydd är projektets val (README "Ytterligare
+skydd"), eftersom det kostar användarvänlighet.
+
 Klart är det när alla kontroller i [Verifiering](#verifiering) passerar.
 
 ## Förutsättningar och ramar
@@ -104,16 +108,32 @@ Särskilt:
   deny-regler på eget initiativ. Var tydlig med att filen inte är en
   säkerhetsgräns. Inte heller ett teamkit låser helt (agenten kan bli root i
   sandlådan via Docker); säg det om användaren frågar efter ett lås.
+- **Ytterligare skydd** (README "Ytterligare skydd – projektet väljer"): utgå
+  från delad arbetsyta. Berätta att tilläggen finns och vad de kostar när
+  användaren beskriver ett behov i tabellen, men inför dem inte på eget
+  initiativ. Arbetssättet bestäms när sandlådan skapas, så fråga före
+  `sbx run` om behovet är känt. Finns något känsligt i git-historiken: säg att
+  varken klonläge eller `.git:ro` döljer den, och att hemligheten bör bytas ut.
+- **Uppdatera sbx** (README "Uppdatera sbx"): se till att arbetet är committat
+  och pushat, och erbjud att spara agentens minne med `sbx cp`, innan
+  användaren uppdaterar. Startar inte sandlådan efteråt: följ README:s ordning
+  och ta bort sandlådan först när användaren godkänt det. Lägg aldrig sparade
+  sessioner i projektet.
 - **Avsluta och ta bort** (README "Avsluta och ta bort"): kontrollera först
   med `git status -sb` att inget ocommittat eller opushat finns, och visa
-  resultatet. Kör `sbx rm`, `sbx reset`, `sbx secret rm` och `rm -rf` på
-  arbetsytan först efter uttryckligt godkännande; allt med `sudo` gör
+  resultatet. I klonläge: hämta agentens commits med `git fetch sandbox-<namn>`
+  medan sandlådan är igång. Sandlådan måste stoppas med `sbx stop` före
+  `sbx rm`; använd inte `--force` för att komma runt det. Kör `sbx rm`,
+  `sbx reset`, `sbx secret rm` och `rm -rf` på arbetsytan först efter uttryckligt godkännande; allt med `sudo` gör
   användaren själv. Påminn om att globala nätverksregler och agentens
   inloggning finns kvar efter `sbx rm`.
 - **IDE:** rekommendera IDE:ns WSL-läge (VS Code WSL-tillägget, JetBrains
   Remote Development). Sökvägen `\\wsl.localhost\...` är bara för att bläddra;
   kör aldrig git eller byggen från Windows mot den.
-- **Steg 3:** agenten i sandlådan är Claude CLI (`sbx run claude`). Användaren
+- **Steg 3:** leta efter hemligheter i arbetsytan före `sbx run` (`.env`,
+  nycklar, certifikat, även ignorerade filer: `git status --ignored`). Visa
+  filnamnen, inte innehållet, och låt användaren flytta dem.
+  Agenten i sandlådan är Claude CLI (`sbx run claude`). Användaren
   loggar in själv; inloggningslänken kopieras manuellt eftersom webbläsaren är
   avstängd. Be aldrig om användarens Claude-inloggning eller API-nyckel.
   Använder användaren FIDO-ssh-nyckel (`*_sk`): klona med
@@ -156,7 +176,9 @@ Kontrollera sedan med användaren:
    `telemetry.disabled` är `true`,
 2. att policyn är `deny-all` med bara de godkända öppningarna plus agentens
    kit-policy (visa dess mål med `sbx policy inspect <id>`),
-3. att ett bygge i sandlådan tar ungefär lika lång tid som i WSL direkt
+3. att `sbx inspect <namn>` visar *Auth mode* `oauth · anthropic` när
+   användaren loggat in med sitt Claude-konto,
+4. att ett bygge i sandlådan tar ungefär lika lång tid som i WSL direkt
    (README steg 4). Är det tiotals gånger långsammare är något fel i
    placeringen – felsök enligt README:s tabell innan du säger att det är klart.
 

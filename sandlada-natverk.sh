@@ -19,7 +19,7 @@ sbx policy init deny-all           # blockera allt som inte öppnas nedan
 # --- Exempel -------------------------------------------------------------
 
 # Paketregister – beroenden vid bygge
-# sbx policy allow network repo.maven.apache.org            # Maven Central
+# sbx policy allow network repo.maven.apache.org            # Maven Central (med --method krävs proxy i settings.xml, se README "Felsökning")
 # sbx policy allow network registry.npmjs.org               # npm
 # sbx policy allow network pypi.org,files.pythonhosted.org  # PyPI: index och paketfiler
 
@@ -31,7 +31,8 @@ sbx policy init deny-all           # blockera allt som inte öppnas nedan
 # sbx policy allow network docs.python.org --method GET,HEAD         # språkets dokumentation
 # sbx policy allow network learn.microsoft.com --method GET,HEAD --path '/en-us/windows/wsl/**'   # bara en del av webbplatsen
 
-# Hela webben – som vanligt agentiskt arbete utanför en sandlåda
+# Hela webben – som vanligt agentiskt arbete utanför en sandlåda.
+# Läs README "Innan ni öppnar hela webben" först.
 # sbx policy allow network "**"
 # sbx policy deny network "**.intern.exempel.se"            # men inte det interna nätet
 

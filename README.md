@@ -2,8 +2,13 @@
 
 Instruktion för att köra en AI-kodagent i en Docker Sandbox (micro-VM) **inuti
 WSL2**, med koden i WSL:s Linux-filsystem. Agenten arbetar fritt i
-projektkatalogen, medan resten av datorn är skyddad och nätverket är så öppet
+projektkatalogen, medan resten av datorn är avskild och nätverket är så öppet
 som projektet väljer.
+
+Det här är en **grundnivå som skyddar mot misstag**, inte mot en agent som
+aktivt försöker ta sig ut. Projekt som behöver mer kan lägga till
+[ytterligare skydd](#ytterligare-skydd--projektet-väljer), på bekostnad av
+användarvänlighet.
 
 [![Målbild: editorn i Windows, koden och sbx i WSL2, agenten i en micro-VM med
 delad arbetsyta och styrt nätverk](arkitektur.svg)](arkitektur.svg)
@@ -77,7 +82,6 @@ sbx login                                              # ditt eget Docker-konto;
 sbx policy init deny-all                               # inget nätverk utöver agentens eget; projektet öppnar mer i steg 2
 sbx settings set ssh.agentForwardingEnabled false      # dina SSH-nycklar når inte sandlådan
 sbx settings set browser.enabled false                 # sandlådan kan inte öppna din webbläsare
-sbx settings set env.rememberHostCommands true         # godkänn en profils värdkommandon en gång, inte vid varje start
 sbx settings set telemetry.disabled true               # ingen telemetri till Docker
 sbx daemon restart                                     # inställningarna gäller efter omstart
 sbx settings ls                                        # kontrollera inställningarna
@@ -143,17 +147,27 @@ innebär.
   API, inloggning, nedladdningar och två paketkällor för agentens image. Den
   policyn kan inte ändras med CLI:t och skapas om när sandlådan skapas. Du
   behöver alltså inte lista Claudes mål. Se dem med `sbx policy ls` och
-  `sbx policy inspect <id>`.
+  `sbx policy inspect <id>`. Enskilda mål kan stängas med en `deny`-regel, se
+  [ytterligare skydd](#ytterligare-skydd--projektet-väljer).
 - **Policyn gäller alla sandlådor på datorn**, inte bara projektets.
   Eftersom skriptet börjar med en återställning är det det senast körda
   skriptet som gäller. Arbetar du i flera projekt: kör skriptet för det projekt
-  du ska arbeta i.
+  du ska arbeta i. Behöver projekten olika nätverk samtidigt: lägg reglerna i
+  ett [teamkit](#teamkit), eller ge en befintlig sandlåda en egen regel med
+  `sbx policy allow network --sandbox <namn> <mål>`. Den försvinner när
+  skriptet körs eller sandlådan tas bort.
 - **Skriptet stoppar körande sandlådor** (återställningen startar om daemonen).
   Spara och avsluta agenten först.
 - **Saknas något?** `sbx policy log` visar vad som tillåtits och blockerats,
   per sandlåda.
 
 ## 3. Lägg koden i WSL och starta sandlådan
+
+> [!WARNING]
+> **Lägg inga hemligheter i arbetsytan** – inga `.env`-filer med nycklar,
+> certifikat eller lösenord. Allt i projektkatalogen kan agenten läsa och, via
+> öppna nätverksmål, skicka vidare. Det gäller även filer som git ignorerar.
+> Kontrollera innan du startar sandlådan.
 
 ```bash
 mkdir -p ~/src && cd ~/src
@@ -164,13 +178,20 @@ sbx run claude           # arbetsytan blir aktuell katalog; se sbx run --help
 
 Första gången loggar du in i Claude CLI inuti sandlådan. Eftersom sandlådan
 inte får öppna din webbläsare skriver CLI:t ut en inloggningslänk: kopiera den
-till webbläsaren i Windows och klistra tillbaka koden. Inloggningen sparas i
-sandlådan, inte i arbetsytan. Fungerar inte inloggningen: titta i
-`sbx policy log` efter blockerade mål (steg 2).
+till webbläsaren i Windows och klistra tillbaka koden. Inloggningen sparas av
+sbx i WSL, inte i sandlådan eller arbetsytan, och delas av alla dina sandlådor
+(`sbx secret ls`). Kontrollera med `sbx inspect <namn>`: *Auth mode* ska visa
+`oauth · anthropic`. Fungerar inte inloggningen: titta i `sbx policy log` efter
+blockerade mål (steg 2).
 
 - Klona **i WSL** (`~/src`), aldrig under `/mnt/c/...`.
 - Öppna projektet i din editor eller IDE enligt [Editor och IDE](#editor-och-ide).
 - Git-inloggning och push sker från WSL, utanför sandlådan.
+- **Committa och pusha ofta.** Arbetsytan är delad, så det är det enklaste
+  skyddet mot att agenten råkar radera eller skriva över något.
+- Sandlådan får som standard alla processorkärnor och halva minnet i WSL.
+  Behövs något annat anger du det när sandlådan skapas, t.ex.
+  `sbx run claude --cpus 4 --memory 8g`.
 
 Använder du en FIDO-säkerhetsnyckel för ssh (nyckelfil som slutar på `_sk`)
 når WSL inte nyckeln. Låt git i WSL använda Windows ssh-klient, så gäller även
@@ -189,7 +210,8 @@ Kör samma bygge i WSL direkt och i sandlådan och jämför tiden, t.ex.:
 time mvn -q -o package      # eller motsvarande för ert byggverktyg
 ```
 
-Skillnaden mellan WSL och sandlådan ska vara liten. Är sandlådan tiotals gånger
+Skillnaden mellan WSL och sandlådan ska vara liten. Steg med många små filer kan
+ta några gånger längre tid i den delade arbetsytan. Är sandlådan tiotals gånger
 långsammare: kontrollera att projektet verkligen ligger i `~/...` och att du
 kör `sbx` i WSL, inte på Windows (`which sbx` ska ge en Linux-sökväg).
 
@@ -197,9 +219,10 @@ kör `sbx` i WSL, inte på Windows (`which sbx` ska ge en Linux-sökväg).
 
 Koden ligger i WSL, men editorn kan du köra på två sätt. Ändringar syns direkt
 åt båda hållen mellan WSL och en körande sandlåda, eftersom sandlådan arbetar
-i samma katalog.
+i samma katalog. (Undantag: [klonläge](#klonläge), där du hämtar ändringarna med
+git.)
 
-**Rekommenderat: IDE:n kör sin bakdel i WSL.** Fönstret ligger i Windows,
+**Rekommenderat: IDE:ns serverdel körs i WSL.** Fönstret ligger i Windows,
 men indexering, sökning, terminal, git och bygge körs i Linux, nära filerna.
 Det går lika fort som sandlådan.
 
@@ -257,6 +280,24 @@ Hur öppet projektet vill ha det bestämmer projektet. Vägarna:
 | Enstaka uppslag | `sbx policy approval ls`, sedan `sbx policy approval respond <id> --option allow`, och be agenten försöka igen | bara den sandlådan, tills den tas bort eller policyn återställs |
 | Hela webben | `sbx policy allow network "**"` i `sandlada-natverk.sh` | alla sandlådor, tills raden tas bort |
 
+### Innan ni öppnar hela webben
+
+Öppen webb är vanligt agentiskt arbete och ett giltigt val, men det bör vara
+medvetet:
+
+- **Innehåll på en webbplats kan påverka agenten** (*prompt injection*). En sida
+  kan innehålla instruktioner som agenten följer.
+- **Det agenten kan läsa kan skickas vidare**, alltså hela arbetsytan. Det är
+  samma läge som när en agent körs direkt på datorn.
+- **Interna webbtjänster som datorn når blir också nåbara**, till exempel under
+  er egen domän.
+
+Vill ni begränsa det: stäng den interna domänen med `deny`, eller öppna bara de
+webbplatser ni behöver. Sandlådan skiljer fortfarande agenten från resten av
+datorn (se [Vad sandlådan skyddar](#vad-sandlådan-skyddar--och-inte)).
+
+### Exempel och regler
+
 Exempel på rader i `sandlada-natverk.sh`:
 
 ```bash
@@ -298,17 +339,12 @@ Felsök med `sbx policy log`.
   begränsningen gör mest nytta tillsammans med en smal värd. Med en bred regel,
   som `"**.se" --method GET,HEAD`, går det att skicka data i adressen till vilken
   .se-domän som helst.
-- Breda regler omfattar även interna webbtjänster som datorn når, till exempel
-  under er egen domän. Vill ni öppna webben men inte det interna nätet: lägg
-  till en `sbx policy deny network`-rad för den interna domänen (se exemplet
-  ovan).
-- Med öppen webb kan innehåll på en webbplats påverka agenten (*prompt
-  injection*), och det agenten kan läsa i arbetsytan kan skickas vidare. Det är
-  samma läge som när en agent körs direkt på datorn. Sandlådan skyddar ändå
-  resten av datorn (se [nästa avsnitt](#vad-sandlådan-skyddar--och-inte)).
+- Breda regler som `"**.se"` omfattar även interna webbtjänster under den
+  domänen. Stäng dem med en `sbx policy deny network`-rad (se exemplet ovan).
 
-Ett godkännande via `approval` blir en regel för just den sandlådan och syns
-inte i skriptet. Behövs webbplatsen igen, lägg in den i `sandlada-natverk.sh`
+Läs vad du godkänner: förfrågan skapas av att agenten försökte nå adressen, och
+det kan den ha gjort efter en uppmaning på en webbsida. Ett godkännande via
+`approval` blir en regel för just den sandlådan och syns inte i skriptet. Behövs webbplatsen igen, lägg in den i `sandlada-natverk.sh`
 så att teamet ser den. Kör du skriptet återställs policyn, och då försvinner
 sådana tillfälliga godkännanden. Agentens egna mål (kit-policyn) finns kvar.
 
@@ -368,20 +404,110 @@ arbetsytan. Det finns två vägar:
 
 ## Vad sandlådan skyddar – och inte
 
-Huvudsyftet är att skydda din dator från agenten, så att den kan arbeta utan
-att be om lov.
+Huvudsyftet är att skydda din dator från misstag som agenten gör, så att den kan
+arbeta utan att be om lov. Utgångspunkten är en välvillig agent som ibland gör
+fel, inte en som försöker ta sig ut.
 
-- **Skyddar alltid:** resten av ditt filsystem, SSH-nycklar, webbläsaren och
-  dina inloggningar. Agenten kör i en egen virtuell maskin och ser bara
-  arbetsytan.
+- **Skyddar:** resten av ditt filsystem, SSH-nycklar, webbläsaren och dina
+  inloggningar. Agenten kör i en egen virtuell maskin och ser bara arbetsytan.
 - **Skyddar så mycket projektet väljer:** nätverket. `deny-all` med smala
-  öppningar begränsar vart agenten kan skicka något. Öppen webb fungerar som
+  öppningar begränsar vart agenten kan skicka något, men är inget lås mot
+  läckage: agentens egna mål är alltid öppna. Öppen webb fungerar som
   vanligt agentiskt arbete (steg 2, [webben](#låta-agenten-läsa-på-webben)).
 - **Skyddar inte:** arbetsytan. Den delas läs/skriv – raderar agenten en fil är
   den borta även i WSL. Committa ofta.
-- Lägg inte hemligheter (`.env`-filer med nycklar, certifikat, lösenord) i
-  arbetsytan. Allt där kan agenten läsa och, via öppna nätverksmål, skicka
-  vidare.
+- **Skyddar inte:** det du själv kör i WSL. Bygger du, kör du tester eller
+  öppnar du projektet i IDE:n körs agentens kod utanför sandlådan. Granska
+  ändringarna som vanligt, och tänk på att byggfiler (`pom.xml`,
+  `package.json`), `.vscode/` och `.claude/settings.json` också är kod som körs.
+  Git-hooks (`.git/hooks`) syns inte i `git diff`.
+- **Skyddar inte:** hemligheter i arbetsytan. Agenten kan läsa dem, se varningen i
+  [steg 3](#3-lägg-koden-i-wsl-och-starta-sandlådan).
+
+## Ytterligare skydd – projektet väljer
+
+Grundnivån i steg 1–4 räcker för vanligt arbete. Det här är tillägg för projekt
+som behöver mer. Varje tillägg kostar något i användarvänlighet, så det är en
+avvägning för projektet och dess ledning.
+
+| Om ni … | Överväg | Kostar |
+|---|---|---|
+| vill skydda git-historiken mot misstag | [skrivskyddad `.git`](#skrivskyddad-git) | agenten kan inte committa |
+| låter agenten arbeta länge själv, eller kör flera agenter parallellt | [klonläge](#klonläge) | ändringar syns inte direkt i IDE:n, de måste hämtas |
+| har något känsligt i git-historiken | [grund klon](#känsligt-i-git-historiken), och byt ut hemligheten | äldre historik saknas lokalt |
+| låter agenten läsa öppen webb eller okänd kod | klonläge och [smalare nätverk](#låta-agenten-läsa-på-webben) | fler steg, fler blockeringar |
+| har högre krav på kontroll | [fler begränsningar](#fler-begränsningar) | löpande underhåll |
+
+Även en välvillig agent kan luras av instruktioner på en webbsida eller i ett
+beroende (*prompt injection*). Därför har öppen webb och okänd kod en egen rad.
+
+Arbetssättet bestäms när sandlådan skapas. Vill du byta: ta bort sandlådan och
+skapa en ny ([Avsluta och ta bort](#avsluta-och-ta-bort)).
+
+### Skrivskyddad .git
+
+```bash
+sbx run claude . ./.git:ro
+```
+
+Arbetsytan är delad som vanligt, och agenten kan läsa status, diff och historik.
+Du committar själv i WSL. Agenten kan inte heller lägga in git-hooks i
+projektets `.git`.
+
+### Klonläge
+
+```bash
+sbx run --clone claude
+```
+
+Agenten arbetar i en egen klon inuti sandlådan, och ditt repo är skrivskyddat för
+den. Den kan committa fritt. Hämta och granska sedan i WSL, medan sandlådan är
+igång:
+
+```bash
+git fetch sandbox-<namn>                   # namnet syns i sbx ls, t.ex. claude-<projekt>
+git diff HEAD...sandbox-<namn>/<gren>      # granska
+git merge sandbox-<namn>/<gren>            # ta in ändringarna
+```
+
+- Commits som inte hämtats eller pushats försvinner med `sbx rm`.
+- Agenten kan fortfarande läsa hela ditt repo, även `.env` och andra filer
+  som git ignorerar.
+- Filintensiva steg går ungefär lika fort som i WSL.
+
+### Känsligt i git-historiken
+
+En hemlighet som tagits bort i en senare commit finns kvar i historiken.
+Agenten kan läsa den i alla arbetssätt ovan. En grund klon innehåller bara den
+senaste versionen:
+
+```bash
+git clone --depth 1 <repo-url>
+```
+
+- **Byt ut hemligheten.** Den finns kvar på git-servern och i andras kloner.
+  Går den inte att byta, t.ex. personuppgifter, behöver historiken skrivas om
+  på servern.
+- Når agenten git-servern och har läsrätt, t.ex. till ett publikt repo, kan den
+  hämta resten av historiken.
+- Vill du ha hela historiken själv men dölja den för agenten: klona med
+  `--separate-git-dir=<katalog utanför arbetsytan>` och starta med
+  `sbx run claude . ./.git:ro`. Då fungerar inte git i sandlådan.
+  `--separate-git-dir` utan `:ro` räcker inte, eftersom agenten då kan byta ut
+  `.git`.
+
+### Fler begränsningar
+
+- **Stäng mål som agentens kit öppnar.** Används varken claude.ai-kopplingar
+  eller fjärrstyrning kan de stängas i `sandlada-natverk.sh`:
+  `sbx policy deny network mcp-proxy.anthropic.com` och
+  `sbx policy deny network bridge.claudeusercontent.com`. Även
+  `deb.debian.org` går att stänga, men då fungerar inte `apt` i sandlådan.
+- **MCP:** med `sbx run claude --static-mcp none` kan agenten inte lägga till
+  MCP-servrar själv. Använder ni MCP: ge servern så små rättigheter som möjligt.
+- **Låst agentversion och signerade kit** ger spårbarhet, men någon måste
+  uppdatera dem. Se `kit.requireSignature` och `kit.allowedSources` i
+  `sbx settings ls`. De passar organisationer som styr centralt.
 
 ## Teamkit
 
@@ -424,16 +550,58 @@ capabilities:
 ```
 
 - Ett kit bestäms när sandlådan skapas. Ändras kitet: skapa en ny sandlåda
-  (`sbx rm` och `sbx run` igen). Claude-inloggningen följer med.
+  (`sbx stop`, `sbx rm` och `sbx run` igen). Claude-inloggningen följer med.
 - `sbx kit` är markerat som experimentellt och kan ändras.
 - Formatet: [Docker Sandboxes – kits](https://docs.docker.com/ai/sandboxes/customize/)
   och [kit-specifikationen](https://github.com/docker/sandbox-kit-spec).
 
 Fråga i ditt team om det redan finns ett teamkit, och vem som ger behörighet.
 
+## Uppdatera sbx
+
+sbx utvecklas snabbt och uppdateras ofta. Ibland går en befintlig sandlåda inte
+att starta efter en uppdatering. Se därför sandlådan som en förbrukningsvara: det
+som är viktigt ska finnas i git eller vara sparat utanför.
+
+**Före uppdateringen:** committa och pusha. Använder du [klonläge](#klonläge),
+hämta agentens commits. Spara agentens minne och samtalshistorik om de vore
+jobbiga att förlora, medan sandlådan är igång:
+
+```bash
+mkdir -p ~/sbx-sparat/<namn>
+sbx cp <namn>:/home/agent/.claude/projects ~/sbx-sparat/<namn>/
+```
+
+Filerna kan innehålla allt agenten har läst. Lägg dem inte i projektet.
+
+**Uppdatera:**
+
+```bash
+sbx stop <namn>
+sudo apt update && sudo apt install --only-upgrade docker-sbx
+sbx --version
+```
+
+**Startar inte sandlådan efteråt**, prova i tur och ordning:
+
+1. `sbx diagnose` och `sbx daemon restart`.
+2. `sudo apt update && sudo apt upgrade` – uppdaterar resten av Ubuntu.
+3. `wsl --shutdown` i PowerShell (stänger **alla** WSL-distributioner), öppna
+   sedan Ubuntu igen.
+4. Ta bort sandlådan och skapa en ny. Arbetsytan finns kvar. I klonläge
+   försvinner commits som inte hämtats.
+
+Återställ det du sparat i den nya sandlådan, startad i samma projektkatalog:
+
+```bash
+sbx cp ~/sbx-sparat/<namn>/projects <namn>:/home/agent/.claude/
+```
+
 ## Avsluta och ta bort
 
-Borttagning går inte att ångra. Välj nivå efter vad du avslutar.
+Borttagning går inte att ångra. Välj nivå efter vad du avslutar. En sandlåda
+måste vara stoppad innan den kan tas bort. Använder du [klonläge](#klonläge):
+hämta agentens commits först, medan sandlådan är igång.
 
 `sbx rm` tar bort mindre än man kan tro (provat med sbx 0.56.0):
 
@@ -445,11 +613,23 @@ Borttagning går inte att ångra. Välj nivå efter vad du avslutar.
 | | **Cachade images** (ca 1,5 GB) – återanvänds av nästa sandlåda |
 | | **Sparade volymer**, om ett kit har sådana |
 
+**Agentens minne:** ber du Claude att "spara det här" hamnar det normalt i
+`~/.claude/projects/` inuti sandlådan och försvinner med `sbx rm`. Agenten kan
+också ha sparat på ställen som finns kvar. Vill du rensa helt, kontrollera:
+
+- arbetsytan, t.ex. `CLAUDE.md`, `.claude/` och andra nya filer
+  (`git status --ignored`),
+- extra kataloger som du monterat när sandlådan skapades,
+- skills-katalogen, om du gjort den skrivbar (`sbx skills ls`),
+- sparade volymer från ett kit (`sbx volume ls`),
+- egna kopior, t.ex. `~/sbx-sparat`.
+
 **En sandlåda är klar** (projektet fortsätter, eller du vill byta kit och börja om):
 
 ```bash
 sbx ls                                 # vilka sandlådor finns
 sbx volume ls --sandbox <namn>         # volymer som överlever borttagningen; ta bort dem med sbx volume rm
+sbx stop <namn>                        # en körande sandlåda går inte att ta bort
 sbx rm <namn>                          # tar bort sandlådan; arbetsytan rörs inte
 ```
 
@@ -457,7 +637,7 @@ sbx rm <namn>                          # tar bort sandlådan; arbetsytan rörs i
 
 ```bash
 git -C ~/src/<projekt> status -sb      # inget ocommittat, inget "ahead" – annars försvinner det
-sbx rm <namn>                          # projektets sandlådor
+sbx stop <namn> && sbx rm <namn>       # projektets sandlådor
 rm -rf ~/src/<projekt>                 # koden i WSL; den finns kvar på git-servern
 sbx policy reset --force               # projektets nätverksregler gäller annars alla sandlådor …
 sbx policy init deny-all               # … eller kör nästa projekts sandlada-natverk.sh
@@ -470,7 +650,7 @@ sbx reset                              # tar bort allt: sandlådor, regler, heml
 sudo apt remove docker-sbx             # avinstallerar sbx
 sudo rm /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.asc   # Dockers apt-källa (behåll om du kör Docker Engine i WSL)
 sudo gpasswd -d "$USER" kvm            # tar bort KVM-behörigheten
-rm -rf ~/kits                          # egna kit, om du har sådana
+rm -rf ~/kits ~/sbx-sparat             # egna kit och sparade sessioner, om du har sådana
 ```
 
 - **Agentens inloggning:** `sbx reset` raderar den på datorn. Vill du bara
@@ -488,6 +668,10 @@ rm -rf ~/kits                          # egna kit, om du har sådana
 | `docker-sbx` hittas inte | apt-källan saknas | `get-docker.sh` med `REPO_ONLY=1`, steg 1 |
 | Inställning verkar inte gälla | daemonen inte omstartad | `sbx daemon restart` |
 | Agenten når inte ett register eller en resurs | blockerat av `deny-all` | se `sbx policy log`, lägg till målet i `sandlada-natverk.sh` och kör den (steg 2) |
+| Maven når inte ett mål som är öppnat med `--method` | Maven använder inte sandlådans proxy, och den krävs för metodregler | öppna målet utan `--method`, eller ange proxyn i `settings.xml` (se nedan) |
+| Java i sandlådan: `trustAnchors parameter must be non-empty` | Javas certifikatlager är tomt efter `apt install` | `sudo update-ca-certificates -f` i sandlådan |
+| `sbx rm` nekas: sandlådan är igång | den måste stoppas först | `sbx stop <namn>` |
+| `git fetch sandbox-<namn>` hittar inget repo | sandlådan är stoppad | starta den och hämta igen |
 | Claude-inloggningen hänger | webbläsaren avstängd, eller mål saknas | kopiera länken manuellt; se `sbx policy log` |
 | Sandlådan stannade plötsligt | `sandlada-natverk.sh` eller `policy reset` kördes | starta igen med `sbx run claude` |
 | `sbx settings list` finns inte | kommandot heter `ls` | `sbx settings ls` |
@@ -495,6 +679,24 @@ rm -rf ~/kits                          # egna kit, om du har sådana
 | Bygget är extremt långsamt | koden på `/mnt/c` eller sbx på Windows | flytta till `~/src`, kör sbx i WSL |
 | IDE:n är seg, git visar ändringar i alla filer | projektet öppnat via `\\wsl.localhost\...` | öppna via WSL-läget i IDE:n, kör git i WSL ([Editor och IDE](#editor-och-ide)) |
 | Agenten kan söka men inte läsa sidor | webbplatsen är inte öppnad | [Låta agenten läsa på webben](#låta-agenten-läsa-på-webben) |
+| Sandlådan startar inte efter en uppdatering | sbx har ändrats | stegen i [Uppdatera sbx](#uppdatera-sbx) |
+| Något annat krånglar | – | `sbx diagnose`, eller ta bort sandlådan och skapa en ny |
+
+Proxyn för Maven, i `~/.m2/settings.xml` **i sandlådan**:
+
+```xml
+<settings>
+  <proxies>
+    <proxy>
+      <id>sbx</id>
+      <active>true</active>
+      <protocol>http</protocol>
+      <host>gateway.docker.internal</host>
+      <port>3128</port>
+    </proxy>
+  </proxies>
+</settings>
+```
 
 ## Läs mer
 

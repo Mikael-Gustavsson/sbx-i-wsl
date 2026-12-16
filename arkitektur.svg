@@ -17,6 +17,7 @@
 
   <text x="20" y="42" font-size="26" font-weight="600" fill="#1c2430">Målbild: AI-agent i Docker Sandbox, inuti WSL2</text>
   <text x="1380" y="42" font-size="13" fill="#5a6472" text-anchor="end">Koden i Linux-filsystemet · sandlådan i samma Linux-miljö · nätverket stängt som standard</text>
+  <text x="1380" y="60" font-size="13" fill="#5a6472" text-anchor="end">Grundnivå: skyddar mot misstag · mer skydd är projektets val</text>
 
   <!-- ===== Windows-värd ===== -->
   <rect x="20" y="70" width="1010" height="690" rx="14" fill="#f7f9fc" stroke="#1f5fa8" stroke-width="2.5"/>
@@ -50,7 +51,7 @@
   <text x="355" y="303" font-size="16" font-weight="700" fill="#1c2430">~/src/&lt;projekt&gt;</text>
   <text font-size="13" fill="#3a4250">
     <tspan x="355" y="326">ext4 – Linux-filsystemet</tspan>
-    <tspan x="355" y="346">git clone, commit och push härifrån</tspan>
+    <tspan x="355" y="346">git clone och push härifrån</tspan>
     <tspan x="355" y="366">git-inloggning stannar utanför lådan</tspan>
   </text>
 
@@ -61,7 +62,7 @@
   <text x="680" y="192" font-size="15" font-weight="600" fill="#1c2430">sbx – CLI och daemon</text>
   <text font-size="12" fill="#3a4250">
     <tspan x="680" y="213">apt install docker-sbx · sbx login (Docker-konto)</tspan>
-    <tspan x="680" y="231">inställningar och nätverkspolicy</tspan>
+    <tspan x="680" y="231">nätverkspolicy · sparar agentens inloggning</tspan>
     <tspan x="680" y="249">avstängt: SSH-agent, webbläsare, telemetri</tspan>
   </text>
 
@@ -74,18 +75,19 @@
 
   <rect x="585" y="465" width="380" height="70" rx="10" fill="#fdf0e2" stroke="#9a5b13" stroke-width="2"/>
   <text x="605" y="493" font-size="15" font-weight="600" fill="#1c2430">AI-agent: Claude CLI</text>
-  <text x="605" y="515" font-size="12" fill="#3a4250">arbetar utan att be om lov – men bara inuti lådan</text>
+  <text x="605" y="515" font-size="12" fill="#3a4250">arbetar utan att be om lov, i en egen virtuell maskin</text>
 
   <rect x="585" y="555" width="380" height="70" rx="10" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="2"/>
-  <text x="605" y="583" font-size="15" font-weight="600" fill="#1c2430">Delad arbetsyta</text>
-  <text x="605" y="605" font-size="12" fill="#3a4250">samma sökväg som i WSL · läs/skriv · committa ofta</text>
+  <text x="605" y="577" font-size="15" font-weight="600" fill="#1c2430">Delad arbetsyta</text>
+  <text x="605" y="596" font-size="12" fill="#3a4250">samma sökväg som i WSL · läs/skriv · committa ofta</text>
+  <text x="605" y="614" font-size="12" fill="#3a4250">tillval: skrivskyddad .git eller klonläge</text>
 
   <rect x="585" y="645" width="380" height="60" rx="10" fill="#fdf0e2" stroke="#9a5b13" stroke-width="2"/>
   <text x="605" y="671" font-size="14" font-weight="600" fill="#1c2430">Verktygskedja</text>
-  <text x="605" y="691" font-size="12" fill="#3a4250">t.ex. JDK, Maven – färdigt i teamkitet</text>
+  <text x="605" y="691" font-size="12" fill="#3a4250">t.ex. JDK, Maven – installeras i lådan eller via ett teamkit</text>
 
-  <path d="M485,390 L485,590 L583,590" fill="none" stroke="#2f6b3f" stroke-width="3" marker-end="url(#pil-gron)"/>
-  <text x="472" y="500" font-size="12" font-weight="700" fill="#2f6b3f" text-anchor="middle" transform="rotate(-90 472 500)">delning Linux → Linux: snabbt</text>
+  <path d="M485,392 L485,590 L583,590" fill="none" stroke="#2f6b3f" stroke-width="3" marker-start="url(#pil-gron)" marker-end="url(#pil-gron)"/>
+  <text x="462" y="505" font-size="12" font-weight="700" fill="#2f6b3f" text-anchor="middle" transform="rotate(-90 462 505)">delning Linux ↔ Linux: snabbt</text>
 
   <!-- ===== Nätverk ===== -->
   <rect x="1060" y="70" width="320" height="690" rx="14" fill="#fafbfd" stroke="#7a8494" stroke-width="2"/>
@@ -112,7 +114,7 @@
     <rect x="1080" y="555" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
     <text x="1220" y="580" text-anchor="middle">Claude (öppnas av sbx själv)</text>
     <rect x="1080" y="603" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
-    <text x="1220" y="628" text-anchor="middle">Git-server</text>
+    <text x="1220" y="628" text-anchor="middle">Webbsidor (om projektet väljer det)</text>
     <rect x="1080" y="651" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
     <text x="1220" y="676" text-anchor="middle">Paketregister (t.ex. Maven)</text>
     <rect x="1080" y="699" width="280" height="40" rx="8" fill="#e9f4e6" stroke="#2f6b3f" stroke-width="1.5"/>
@@ -121,7 +123,7 @@
 
   <!-- ===== Undvik ===== -->
   <rect x="20" y="780" width="1360" height="100" rx="10" fill="#fbeceb" stroke="#b3261e" stroke-width="2"/>
-  <text x="40" y="808" font-size="16" font-weight="700" fill="#b3261e">Undvik (teamets mätningar)</text>
+  <text x="40" y="808" font-size="16" font-weight="700" fill="#b3261e">Undvik (erfarenhetsvärden)</text>
   <text font-size="14" fill="#3a2220">
     <tspan x="40" y="834">sbx installerat på Windows, kod på C:\ eller Dev Drive → kompilering ca 40× långsammare (en övergång Windows → Linux)</tspan>
     <tspan x="40" y="858">sbx installerat på Windows, kod i WSL → 400–700× långsammare (två övergångar: WSL → Windows → micro-VM)</tspan>
